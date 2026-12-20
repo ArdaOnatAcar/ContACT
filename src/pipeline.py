@@ -22,6 +22,7 @@ from src.schemas import (
     AUBackendName,
     CaseReport,
     ClipMetadata,
+    ContactZone,
 )
 
 # Standard MediaPipe Pose 33-point skeleton connections for overlay rendering
@@ -128,6 +129,50 @@ def _draw_hud(
         y += step_y
 
 
+def _select_keyframe_indices(report: CaseReport, fps: float) -> tuple[int, int, int]:
+    """Compute (approach_idx, contact_idx, peak_idx) for annotated keyframes.
+
+    For ``closeup_multimodal_3track`` clips, prefer the post-contact open-gate
+    frame with maximum ``pspi_effort_adjusted`` so ``keyframe_fall_peak.jpg``
+    captures the peak pain grimace with live Face Mesh. Otherwise preserve
+    maximum ``frame_dive_cue_score`` selection.
+    """
+    fps_safe = max(1.0, fps)
+    total_est = max(1, len(report.contact_frames) or report.clip_metadata.frame_count)
+    contact_idx = max(0, min(total_est - 1, int(round(report.contact_timestamp_s * fps_safe))))
+    approach_idx = max(0, min(contact_idx - 1 if contact_idx > 0 else 0, contact_idx - int(round(0.45 * fps_safe))))
+    post_start = min(total_est - 1, contact_idx + max(1, int(round(0.25 * fps_safe))))
+
+    fall_idx: Optional[int] = None
+    if report.operating_regime == "closeup_multimodal_3track":
+        gate_by_idx = {gf.frame_idx: gf for gf in report.quality_gate_frames}
+        pain_candidates = [
+            fp
+            for fp in report.facial_pain_frames
+            if fp.frame_idx >= post_start
+            and fp.pspi_effort_adjusted is not None
+            and gate_by_idx.get(fp.frame_idx) is not None
+            and gate_by_idx[fp.frame_idx].gate_open
+        ]
+        if pain_candidates:
+            fall_idx = max(pain_candidates, key=lambda fp: float(fp.pspi_effort_adjusted or 0.0)).frame_idx
+
+    if fall_idx is None:
+        post_candidates = [
+            bd for bd in report.body_dive_frames if bd.frame_idx >= post_start
+        ]
+        if post_candidates:
+            fall_idx = max(post_candidates, key=lambda b: b.frame_dive_cue_score).frame_idx
+        elif report.track2_body_dive.fall_onset_timestamp_s is not None:
+            raw_fall = int(round(report.track2_body_dive.fall_onset_timestamp_s * fps_safe))
+            fall_idx = raw_fall if raw_fall > contact_idx else post_start
+        else:
+            fall_idx = min(total_est - 1, contact_idx + int(round(0.60 * fps_safe)))
+
+    fall_idx = max(0, min(total_est - 1, fall_idx))
+    return (approach_idx, contact_idx, fall_idx)
+
+
 def _render_overlay_video(
     input_video: Path,
     output_mp4: Path,
@@ -156,22 +201,7 @@ def _render_overlay_video(
         raise RuntimeError(f"Failed to open VideoWriter for {tmp_mp4}")
 
     # Compute 3 distinct chronological full-frame keyframes (never cropped faces)
-    fps_safe = max(1.0, fps)
-    total_est = max(1, len(report.contact_frames) or report.clip_metadata.frame_count)
-    contact_idx = max(0, min(total_est - 1, int(round(report.contact_timestamp_s * fps_safe))))
-    approach_idx = max(0, min(contact_idx - 1 if contact_idx > 0 else 0, contact_idx - int(round(0.45 * fps_safe))))
-    post_start = min(total_est - 1, contact_idx + max(1, int(round(0.25 * fps_safe))))
-    post_candidates = [
-        bd for bd in report.body_dive_frames if bd.frame_idx >= post_start
-    ]
-    if post_candidates:
-        fall_idx = max(post_candidates, key=lambda b: b.frame_dive_cue_score).frame_idx
-    elif report.track2_body_dive.fall_onset_timestamp_s is not None:
-        raw_fall = int(round(report.track2_body_dive.fall_onset_timestamp_s * fps_safe))
-        fall_idx = raw_fall if raw_fall > contact_idx else post_start
-    else:
-        fall_idx = min(total_est - 1, contact_idx + int(round(0.60 * fps_safe)))
-    fall_idx = max(0, min(total_est - 1, fall_idx))
+    approach_idx, contact_idx, fall_idx = _select_keyframe_indices(report, fps)
 
     keyframe_targets = {
         approach_idx: output_mp4.parent / "keyframe_approach.jpg",
@@ -350,6 +380,8 @@ def run_pipeline(
     replay_speed: float = 1.0,
     target_point_norm: Optional[tuple[float, float]] = None,
     target_track_id: Optional[int] = None,
+    contact_timestamp_override: Optional[float] = None,
+    contact_zone_override: Optional[ContactZone] = None,
 ) -> tuple[CaseReport, Path, Optional[Path]]:
     """Run Track 1 -> Track 2 -> Track 3 -> Adaptive Fusion and save artifacts."""
     in_path = Path(input_video)
@@ -364,6 +396,31 @@ def run_pipeline(
         target_point_norm=target_point_norm,
         target_track_id=target_track_id,
     )
+
+    used_external_contact_anchor = False
+    if (
+        contact_timestamp_override is not None
+        and max((fc.contact_score for fc in contact_frames), default=0.0) < 0.05
+    ):
+        anchored_ts = float(np.clip(contact_timestamp_override, 0.0, max(0.0, clip_meta.duration_s)))
+        anchored_zone: ContactZone = contact_zone_override or "head_face"
+        contact_frames = [
+            fc.model_copy(
+                update={
+                    "contact_score": round(
+                        float(0.85 * np.exp(-0.5 * ((fc.timestamp_s - anchored_ts) / 0.25) ** 2)),
+                        4,
+                    ),
+                    "estimated_contact_zone": (
+                        anchored_zone if abs(fc.timestamp_s - anchored_ts) <= 0.35 else "none"
+                    ),
+                }
+            )
+            for fc in contact_frames
+        ]
+        contact_ts = anchored_ts
+        contact_zone = anchored_zone
+        used_external_contact_anchor = True
 
     # Track 2: Body-Language Dive Cues (Morris & Lewis, 2010)
     pose_model_path = (
@@ -403,6 +460,10 @@ def run_pipeline(
         track3_facial_score=track3_score,
         gate_open_ratio=gate_open_ratio,
     )
+    if used_external_contact_anchor:
+        report.explanation_flags.append(
+            f"Single-player close-up ISO: impact timestamp anchored externally at {contact_ts:.2f}s ({contact_zone})"
+        )
 
     report_json_path = report.to_json_file(out_path / "report.json")
     overlay_path: Optional[Path] = None
@@ -454,6 +515,18 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Optional explicit track ID to lock Track 1 target_roi onto a specific athlete.",
     )
     parser.add_argument(
+        "--contact-time",
+        type=float,
+        default=None,
+        help="Optional known impact timestamp (s) for single-player close-up ISO clips without a 2-player pair.",
+    )
+    parser.add_argument(
+        "--contact-zone",
+        choices=["lower_body", "torso", "head_face", "none"],
+        default=None,
+        help="Optional known impact zone paired with --contact-time.",
+    )
+    parser.add_argument(
         "--no-overlay",
         action="store_true",
         help="Skip rendering annotated overlay.mp4.",
@@ -477,6 +550,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         replay_speed=args.replay_speed,
         target_point_norm=target_pt,
         target_track_id=args.target_track_id,
+        contact_timestamp_override=args.contact_time,
+        contact_zone_override=args.contact_zone,
     )
     print(format_diagnostic_table(report))
     print(f"Saved report : {report_path}")

@@ -263,10 +263,10 @@ def _build_closeup_genuine_pain_preset() -> CaseReport:
 
 
 DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
-    "bodyshot_pain_closeup": {
-        "title": "Dövüş Sporu: Davis–Garcia Karaciğer Darbesi (Yüz Kapısı AÇIK — 3-Track)",
-        "ground_truth_verdict": "Gerçek Olay: Yüz Dışı Vücut/Karaciğer Darbesi — Gerçek Fiziksel Acı (3-Track Doğrulaması)",
-        "ground_truth_detail": "Cepheden yakın açıda gövdeye darbe sonrası Yüz Optik Kapısı YEŞİL açılıyor; canlı 478-nokta Face Mesh, efor düzeltmeli Delta-PSPI ve ağız düzenliliği hesaplanıyor.",
+    "football_impact_face_closeup": {
+        "title": "Futbol Topu Yüz Darbesi — Yakın Plan Ağır Çekim (Yüz Kapısı AÇIK — 3-Track)",
+        "ground_truth_verdict": "Gerçek Olay: Yüksek Hızlı Futbol Topu Çarpması — Gerçek Fiziksel Acı Tepkisi (3-Track Doğrulaması)",
+        "ground_truth_detail": "Cepheden yakın planda (~450 px) futbol topu çarpması öncesi sakin baz hat ve darbe sonrası gerçek fiziksel acı mimiği (Delta-PSPI artışı); Yüz Optik Kapısı YEŞİL açık ve canlı 478-nokta Face Mesh aktif.",
     },
     "bellingham_replay": {
         "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Yakın Tekrar)",
