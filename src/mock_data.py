@@ -263,10 +263,20 @@ def _build_closeup_genuine_pain_preset() -> CaseReport:
 
 
 DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
+    "ronaldo_face_closeup": {
+        "title": "Cristiano Ronaldo Yakın Plan — Yüz Optik Kapısı AÇIK (3-Track)",
+        "ground_truth_verdict": "Gerçek Kaynak: Futbolcu Yakın Plan Yüz Görüntüsü (Gerçek Duygusal/Fiziksel Tepki)",
+        "ground_truth_detail": "Projenin asıl amacı olan Track 3 (Yüz Optik Kapısı AÇIK, ~400 px yüz, canlı 478-nokta Face Mesh + Delta-PSPI) örneği.",
+    },
     "bellingham_replay": {
         "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Yakın Tekrar)",
         "ground_truth_verdict": "Gerçek Karar (LaLiga Hakem / VAR): Aldatmaya Yönelik Hareket Değerlendirmesi (Kırmızı Kart)",
-        "ground_truth_detail": "Bellingham ceza sahasında ikili mücadele sonrası yerde kalıyor; VAR incelemesi sonrası kırmızı kart pozisyonu.",
+        "ground_truth_detail": "Bellingham ceza sahasında ikili mücadele sonrası yerde kalıyor; uzak açı olduğu için Yüz Kapısı kapalı (0 px).",
+    },
+    "rivaldo_2002_dive": {
+        "title": "Dünya Kupası 2002 (Brezilya–Türkiye) — Rivaldo Simülasyonu",
+        "ground_truth_verdict": "Gerçek Karar (FIFA): SİMÜLASYON CEZASI — Top Bacağa Çarptı, Oyuncu Yüzünü Tuttu",
+        "ground_truth_detail": "Futbol tarihinin en bilinen temas–yüz tutma uyuşmazlığı (lower_body -> head_face clutch mismatch) vakası.",
     },
     "bellingham_wide": {
         "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Geniş Açı)",

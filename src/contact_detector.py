@@ -405,12 +405,30 @@ def analyze_tracked_detections(
     iou_term = np.clip(ious * 2.5, 0.0, 1.0)
     vel_term = np.clip(closing_vel / 2.5, 0.0, 1.0)
     raw_contact = np.clip(0.55 * proximity_term + 0.30 * iou_term + 0.15 * vel_term, 0.0, 1.0)
+
+    # Attenuate contact score once either player has already collapsed flat (w/h > 1.15)
+    # so initial physical impact beats someone walking past the fallen player later.
+    upright_seen: set[int] = set()
+    post_collapse_mask = np.ones(n_frames, dtype=np.float64)
+    for idx, pboxes in enumerate(pair_boxes):
+        if pboxes is None:
+            continue
+        ba, bb = pboxes
+        ar_a = (ba[2] - ba[0]) / _box_height(ba)
+        ar_b = (bb[2] - bb[0]) / _box_height(bb)
+        if ar_a < 0.85:
+            upright_seen.add(id_a)
+        if ar_b < 0.85:
+            upright_seen.add(id_b)
+        if (id_a in upright_seen and ar_a > 1.15) or (id_b in upright_seen and ar_b > 1.15):
+            post_collapse_mask[idx] = 0.45
+
     smoothed_contact = (
         gaussian_filter1d(raw_contact, sigma=1.2) if n_frames >= 3 else raw_contact
     )
     smoothed_contact = np.clip(smoothed_contact, 0.0, 1.0)
 
-    peak_idx = int(np.argmax(smoothed_contact))
+    peak_idx = int(np.argmax(smoothed_contact * post_collapse_mask))
     contact_timestamp_s = round(peak_idx / safe_fps, 6)
 
     target_id = _select_target_track(
@@ -440,10 +458,15 @@ def analyze_tracked_detections(
         target_roi: Optional[PlayerROI] = None
         if target_id in by_id:
             tbox, tconf = by_id[target_id]
+            eff_pad = roi_pad_ratio
+            if other_id in by_id:
+                obox = by_id[other_id][0]
+                if compute_iou(pad_bbox(tbox, frame_w, frame_h, roi_pad_ratio), obox) > 0.25:
+                    eff_pad = min(roi_pad_ratio, 0.18)
             target_roi = PlayerROI(
                 frame_idx=idx,
                 bbox_xyxy=tbox,
-                padded_bbox_xyxy=pad_bbox(tbox, frame_w, frame_h, roi_pad_ratio),
+                padded_bbox_xyxy=pad_bbox(tbox, frame_w, frame_h, eff_pad),
                 track_id=target_id,
                 confidence=float(np.clip(tconf, 0.0, 1.0)),
             )

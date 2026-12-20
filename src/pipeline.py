@@ -63,16 +63,17 @@ def _draw_hud(
     report: CaseReport,
     frame_idx: int,
 ) -> None:
-    """Draw semi-transparent top-left diagnostic HUD on a single frame."""
+    """Draw semi-transparent bottom-left diagnostic HUD (avoids top-left scoreboards)."""
     h, w = frame.shape[:2]
     box_w = min(380, max(250, int(w * 0.42)))
-    box_h = 162
+    box_h = 158
     pad = 10
+    top_y = max(pad, h - box_h - pad)
 
     overlay = frame.copy()
-    cv2.rectangle(overlay, (pad, pad), (pad + box_w, pad + box_h), (20, 24, 30), -1)
-    cv2.addWeighted(overlay, 0.65, frame, 0.35, 0, frame)
-    cv2.rectangle(frame, (pad, pad), (pad + box_w, pad + box_h), (120, 140, 160), 1)
+    cv2.rectangle(overlay, (pad, top_y), (pad + box_w, top_y + box_h), (20, 24, 30), -1)
+    cv2.addWeighted(overlay, 0.68, frame, 0.32, 0, frame)
+    cv2.rectangle(frame, (pad, top_y), (pad + box_w, top_y + box_h), (120, 140, 160), 1)
 
     regime_str = (
         "WIDE-ANGLE (2-TRACK)"
@@ -120,7 +121,7 @@ def _draw_hud(
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     scale = 0.45 if w >= 480 else 0.36
-    y = pad + 20
+    y = top_y + 20
     step_y = 20
     for text, color in lines:
         cv2.putText(frame, text, (pad + 10, y), font, scale, color, 1, cv2.LINE_AA)
@@ -154,20 +155,22 @@ def _render_overlay_video(
         cap.release()
         raise RuntimeError(f"Failed to open VideoWriter for {tmp_mp4}")
 
-    # Compute 3 annotated full-frame keyframe indices (never cropped faces)
+    # Compute 3 distinct chronological full-frame keyframes (never cropped faces)
     fps_safe = max(1.0, fps)
     total_est = max(1, len(report.contact_frames) or report.clip_metadata.frame_count)
     contact_idx = max(0, min(total_est - 1, int(round(report.contact_timestamp_s * fps_safe))))
-    approach_idx = max(0, min(total_est - 1, contact_idx - int(round(0.40 * fps_safe))))
+    approach_idx = max(0, min(contact_idx - 1 if contact_idx > 0 else 0, contact_idx - int(round(0.45 * fps_safe))))
+    post_start = min(total_est - 1, contact_idx + max(1, int(round(0.25 * fps_safe))))
     post_candidates = [
-        bd for bd in report.body_dive_frames if bd.frame_idx >= contact_idx
+        bd for bd in report.body_dive_frames if bd.frame_idx >= post_start
     ]
     if post_candidates:
         fall_idx = max(post_candidates, key=lambda b: b.frame_dive_cue_score).frame_idx
     elif report.track2_body_dive.fall_onset_timestamp_s is not None:
-        fall_idx = int(round(report.track2_body_dive.fall_onset_timestamp_s * fps_safe))
+        raw_fall = int(round(report.track2_body_dive.fall_onset_timestamp_s * fps_safe))
+        fall_idx = raw_fall if raw_fall > contact_idx else post_start
     else:
-        fall_idx = contact_idx + int(round(0.60 * fps_safe))
+        fall_idx = min(total_est - 1, contact_idx + int(round(0.60 * fps_safe)))
     fall_idx = max(0, min(total_est - 1, fall_idx))
 
     keyframe_targets = {
