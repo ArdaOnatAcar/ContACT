@@ -35,6 +35,19 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
 ---
 
+## Run on Real Multi-Angle Pro Foul Clips (SoccerNet `sn-mvfoul` Samples)
+
+Download the 5 multi-angle UCL / La Liga / EPL foul incidents into local `assets/soccernet_samples/` (gitignored so copyrighted broadcast samples are never redistributed):
+
+```powershell
+.venv\Scripts\python.exe scripts/fetch_soccernet_samples.py
+.venv\Scripts\python.exe -m src.pipeline --input assets/soccernet_samples/action_0/clip_1.mp4 --out outputs/soccernet_a0_closeup --pose-model full --replay-speed 4.2
+.venv\Scripts\python.exe -m src.pipeline --input assets/soccernet_samples/action_3/clip_1.mp4 --out outputs/soccernet_a3_closeup --pose-model full --replay-speed 1.8
+```
+
+- Track 3 (`src/face_pain.py`) locks **in memory** to Track 1's `target_roi` (zero cropped face images saved to disk).
+- Use `--replay-speed` (e.g., `4.2` for a 4.2x slow-motion replay) to normalize reaction-latency scoring back to real time.
+
 ## Run on Real Open-License Demo Clips (Wikimedia Commons)
 
 Fetch and trim two real CC BY-SA 4.0 clips (`assets/real_wide_match.mp4` and `assets/real_closeup_face.mp4`; sources documented in `assets/SOURCES.md`):

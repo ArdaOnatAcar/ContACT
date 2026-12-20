@@ -305,6 +305,7 @@ def run_pipeline(
     pose_model: Literal["lite", "full"] = "lite",
     au_backend: AUBackendName = DEFAULT_AU_BACKEND,
     render_overlay: bool = True,
+    replay_speed: float = 1.0,
 ) -> tuple[CaseReport, Path, Optional[Path]]:
     """Run Track 1 -> Track 2 -> Track 3 -> Adaptive Fusion and save artifacts."""
     in_path = Path(input_video)
@@ -327,15 +328,17 @@ def run_pipeline(
         contact_frames=contact_frames,
         contact_timestamp_s=contact_ts,
         pose_model_path=pose_model_path,
+        replay_speed=replay_speed,
     )
 
-    # Track 3: Quality-Gated Facial Pain Dynamics
+    # Track 3: Quality-Gated Facial Pain Dynamics (locked in-memory to Track 1 target_roi)
     backend_obj = get_au_backend(au_backend)
     gate_frames, pain_frames, track3_score, gate_open_ratio, open_face_lms = (
         run_facial_pain_track_with_landmarks(
             video_path=str(in_path),
             contact_timestamp_s=contact_ts,
             au_backend=backend_obj,
+            contact_frames=contact_frames,
         )
     )
 
@@ -385,6 +388,12 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Track 3 AU backend (default: mediapipe_proxy with graceful fallback).",
     )
     parser.add_argument(
+        "--replay-speed",
+        type=float,
+        default=1.0,
+        help="Slow-motion replay factor (e.g. 4.0 for 4x slow-mo replay; default: 1.0).",
+    )
+    parser.add_argument(
         "--no-overlay",
         action="store_true",
         help="Skip rendering annotated overlay.mp4.",
@@ -400,6 +409,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         pose_model=args.pose_model,
         au_backend=args.au_backend,
         render_overlay=not args.no_overlay,
+        replay_speed=args.replay_speed,
     )
     print(format_diagnostic_table(report))
     print(f"Saved report : {report_path}")

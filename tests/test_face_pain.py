@@ -10,13 +10,15 @@ import pytest
 
 from src.face_pain import (
     MediaPipeProxyAUBackend,
+    _select_face_crop_box,
     apply_effort_baseline_normalization,
     compute_mouth_regularity_index,
     compute_pspi,
+    remap_face_landmarks_to_fullframe,
     run_facial_pain_track,
 )
 from src.quality_gate import evaluate_frame_quality_gate, extract_euler_angles_deg
-from src.schemas import DEFAULT_AU_BACKEND, FrameFacialPain, FrameQualityGate
+from src.schemas import DEFAULT_AU_BACKEND, FrameContact, FrameFacialPain, FrameQualityGate
 
 
 def _rotation_matrix_4x4(yaw_deg: float = 0.0, pitch_deg: float = 0.0, roll_deg: float = 0.0) -> np.ndarray:
@@ -165,10 +167,29 @@ def test_mouth_regularity_index() -> None:
     assert reg_score > irreg_score + 0.45
 
 
-def test_run_facial_pain_track_smoke(synthetic_video_path: Path) -> None:
+def test_select_face_crop_box_and_remap(mock_contact_frames: list[FrameContact]) -> None:
+    box = _select_face_crop_box(15, 320, 240, mock_contact_frames)
+    assert box != (0, 0, 320, 240)
+    assert 0 <= box[0] < box[2] <= 320
+    assert 0 <= box[1] < box[3] <= 240
+
+    # Fallback when contact_frames is None or missing ROI
+    assert _select_face_crop_box(0, 320, 240, None) == (0, 0, 320, 240)
+    assert _select_face_crop_box(999, 320, 240, mock_contact_frames) == (0, 0, 320, 240)
+
+    # Landmark remapping back to full-frame normalized coords
+    lms = [SimpleNamespace(x=0.5, y=0.5, z=0.0)]
+    remapped = remap_face_landmarks_to_fullframe(lms, (100, 50, 200, 150), 400, 200)
+    assert remapped[0] == pytest.approx((150.0 / 400.0, 100.0 / 200.0))
+
+
+def test_run_facial_pain_track_smoke_with_roi_lock(
+    synthetic_video_path: Path, mock_contact_frames: list[FrameContact]
+) -> None:
     gate_frames, pain_frames, track3_score, open_ratio = run_facial_pain_track(
         str(synthetic_video_path),
         contact_timestamp_s=0.5,
+        contact_frames=mock_contact_frames,
     )
     assert len(gate_frames) == 30
     assert len(pain_frames) == 30

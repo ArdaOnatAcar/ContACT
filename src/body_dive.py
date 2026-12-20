@@ -219,6 +219,7 @@ def analyze_pose_sequence(
     contact_frames: Sequence[FrameContact],
     contact_timestamp_s: float,
     fps: float,
+    replay_speed: float = 1.0,
 ) -> tuple[list[FrameBodyDive], BodyDiveSummary]:
     """Aggregate per-frame pose landmarks into FrameBodyDive list & BodyDiveSummary."""
     n_frames = len(world_landmarks_seq)
@@ -352,16 +353,26 @@ def analyze_pose_sequence(
 
     pose_coverage_ratio = float(np.clip(confident_count / max(1, n_frames), 0.0, 1.0))
 
-    # Fall onset detection: first sustained hip drop velocity (> 0.18 h/s) or torso tilt > 30 deg
+    # Fall onset detection within plausible window around contact (2 consecutive frames or final frame)
+    safe_replay_speed = max(0.1, float(replay_speed))
+    win_start = max(0.0, contact_timestamp_s - 0.60 * safe_replay_speed)
+    win_end = contact_timestamp_s + 1.50 * safe_replay_speed
+
+    def _is_fall_frame(i: int) -> bool:
+        df = dive_frames[i]
+        return (
+            df.pose_visibility >= POSE_VISIBILITY_THRESHOLD
+            and (df.hip_vertical_vel > 0.20 or torso_tilts_deg[i] > 32.0)
+        )
+
     fall_onset_idx: Optional[int] = None
     for idx, df in enumerate(dive_frames):
-        if df.pose_visibility < POSE_VISIBILITY_THRESHOLD:
+        if df.timestamp_s < win_start or df.timestamp_s > win_end:
             continue
-        is_dropping = df.hip_vertical_vel > 0.18
-        is_tilted = torso_tilts_deg[idx] > 30.0
-        if is_dropping or is_tilted:
-            fall_onset_idx = idx
-            break
+        if _is_fall_frame(idx):
+            if idx + 1 >= n_frames or _is_fall_frame(idx + 1):
+                fall_onset_idx = idx
+                break
 
     fall_onset_ts = round(fall_onset_idx / safe_fps, 6) if fall_onset_idx is not None else None
     latency_s = (
@@ -369,7 +380,10 @@ def analyze_pose_sequence(
         if fall_onset_ts is not None
         else None
     )
-    temporal_score = _compute_temporal_discontinuity_score(latency_s)
+    adjusted_latency_s = (
+        latency_s / safe_replay_speed if latency_s is not None else None
+    )
+    temporal_score = _compute_temporal_discontinuity_score(adjusted_latency_s)
 
     # Peak Archer's Bow over confident frames
     confident_frames = [df for df in dive_frames if df.pose_visibility >= POSE_VISIBILITY_THRESHOLD]
@@ -466,6 +480,7 @@ def run_body_dive_track(
     contact_frames: list[FrameContact],
     contact_timestamp_s: float,
     pose_model_path: str = "assets/models/pose_landmarker_full.task",
+    replay_speed: float = 1.0,
 ) -> tuple[list[FrameBodyDive], BodyDiveSummary]:
     """Run Track 2 (MediaPipe PoseLandmarker on Track 1 padded ROI + Morris & Lewis cues)."""
     vpath = Path(video_path)
@@ -543,4 +558,5 @@ def run_body_dive_track(
         contact_frames=contact_frames,
         contact_timestamp_s=contact_timestamp_s,
         fps=fps,
+        replay_speed=replay_speed,
     )

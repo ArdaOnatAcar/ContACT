@@ -26,6 +26,7 @@ from src.schemas import (
     AUBackend,
     AUBackendName,
     FacialAUScores,
+    FrameContact,
     FrameFacialPain,
     FrameQualityGate,
 )
@@ -248,11 +249,56 @@ def _summarize_track3_score(
     return round(float(np.clip(0.60 * pain_deficit + 0.40 * mean_reg, 0.0, 1.0)), 6)
 
 
+def _select_face_crop_box(
+    frame_idx: int,
+    frame_w: int,
+    frame_h: int,
+    contact_frames: Optional[Sequence[FrameContact]],
+    min_crop_px: int = 32,
+) -> tuple[int, int, int, int]:
+    """Select padded Track 1 target_roi box for in-memory face analysis (fallback to full frame)."""
+    if (
+        contact_frames is not None
+        and frame_idx < len(contact_frames)
+        and contact_frames[frame_idx].target_roi is not None
+    ):
+        px1, py1, px2, py2 = contact_frames[frame_idx].target_roi.padded_bbox_xyxy  # type: ignore[union-attr]
+        ix1 = max(0, min(frame_w - 1, int(np.floor(px1))))
+        iy1 = max(0, min(frame_h - 1, int(np.floor(py1))))
+        ix2 = max(ix1 + 1, min(frame_w, int(np.ceil(px2))))
+        iy2 = max(iy1 + 1, min(frame_h, int(np.ceil(py2))))
+        if (ix2 - ix1) >= min_crop_px and (iy2 - iy1) >= min_crop_px:
+            return (ix1, iy1, ix2, iy2)
+    return (0, 0, frame_w, frame_h)
+
+
+def remap_face_landmarks_to_fullframe(
+    face_landmarks: Sequence[Any],
+    crop_box_xyxy: tuple[int, int, int, int],
+    frame_w: int,
+    frame_h: int,
+) -> list[tuple[float, float]]:
+    """Map crop-normalized face landmarks (x, y) back to normalized full-frame coordinates."""
+    ix1, iy1, ix2, iy2 = crop_box_xyxy
+    crop_w = max(1.0, float(ix2 - ix1))
+    crop_h = max(1.0, float(iy2 - iy1))
+    safe_w = max(1.0, float(frame_w))
+    safe_h = max(1.0, float(frame_h))
+    return [
+        (
+            float(np.clip((ix1 + float(lm.x) * crop_w) / safe_w, 0.0, 1.0)),
+            float(np.clip((iy1 + float(lm.y) * crop_h) / safe_h, 0.0, 1.0)),
+        )
+        for lm in face_landmarks
+    ]
+
+
 def run_facial_pain_track_with_landmarks(
     video_path: str,
     contact_timestamp_s: float,
     au_backend: Optional[AUBackend] = None,
     model_path: str = "assets/models/face_landmarker.task",
+    contact_frames: Optional[Sequence[FrameContact]] = None,
 ) -> tuple[
     list[FrameQualityGate],
     list[FrameFacialPain],
@@ -260,9 +306,10 @@ def run_facial_pain_track_with_landmarks(
     float,
     dict[int, list[tuple[float, float]]],
 ]:
-    """Run Track 3 and also return in-memory 2D face landmarks ONLY for open-gate frames.
+    """Run Track 3 locked in-memory to Track 1's target_roi (if provided).
 
-    Landmarks are held purely in memory for overlay rendering and never persisted to disk.
+    Landmarks are held purely in memory for overlay rendering; cropped face images
+    are NEVER written to disk.
     """
     vpath = Path(video_path)
     if not vpath.exists():
@@ -304,11 +351,15 @@ def run_facial_pain_track_with_landmarks(
                 if not ok:
                     break
                 ts_s = round(frame_idx / fps, 6)
-                frame_rgb = np.ascontiguousarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
+                fh, fw = frame_bgr.shape[:2]
+                crop_box = _select_face_crop_box(frame_idx, fw, fh, contact_frames)
+                ix1, iy1, ix2, iy2 = crop_box
+                crop_bgr = frame_bgr[iy1:iy2, ix1:ix2]
+                crop_rgb = np.ascontiguousarray(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB))
                 ts_ms = max(prev_ts_ms + 1, int(round(ts_s * 1000.0)))
                 prev_ts_ms = ts_ms
 
-                mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_rgb)
+                mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=crop_rgb)
                 result = landmarker.detect_for_video(mp_image, ts_ms)
 
                 face_lm = result.face_landmarks[0] if result.face_landmarks else None
@@ -318,7 +369,7 @@ def run_facial_pain_track_with_landmarks(
                     else None
                 )
                 gf = evaluate_frame_quality_gate(
-                    frame_bgr=frame_bgr,
+                    frame_bgr=crop_bgr,
                     frame_idx=frame_idx,
                     timestamp_s=ts_s,
                     face_landmarks=face_lm,
@@ -327,11 +378,11 @@ def run_facial_pain_track_with_landmarks(
                 gate_frames.append(gf)
 
                 if gf.gate_open and face_lm is not None:
-                    open_face_landmarks[frame_idx] = [
-                        (float(lm.x), float(lm.y)) for lm in face_lm
-                    ]
+                    open_face_landmarks[frame_idx] = remap_face_landmarks_to_fullframe(
+                        face_lm, crop_box, fw, fh
+                    )
                     bs_dict = _blendshapes_to_dict(result)
-                    aus = backend.extract_aus(frame_bgr, blendshapes=bs_dict)
+                    aus = backend.extract_aus(crop_bgr, blendshapes=bs_dict)
                     pspi_raw = round(compute_pspi(aus), 4)
                     mar = round(compute_mouth_aspect_ratio(face_lm), 4)
                     pain_frames.append(
@@ -399,6 +450,7 @@ def run_facial_pain_track(
     contact_timestamp_s: float,
     au_backend: Optional[AUBackend] = None,
     model_path: str = "assets/models/face_landmarker.task",
+    contact_frames: Optional[Sequence[FrameContact]] = None,
 ) -> tuple[list[FrameQualityGate], list[FrameFacialPain], Optional[float], float]:
     """Run Track 3 (Optical Quality Gate + effort-adjusted PSPI + MAR regularity)."""
     gate_frames, pain_frames, track3_score, gate_open_ratio, _ = (
@@ -407,6 +459,7 @@ def run_facial_pain_track(
             contact_timestamp_s=contact_timestamp_s,
             au_backend=au_backend,
             model_path=model_path,
+            contact_frames=contact_frames,
         )
     )
     return gate_frames, pain_frames, track3_score, gate_open_ratio
