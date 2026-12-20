@@ -1,6 +1,6 @@
-# Contact — marketing website
+# ContACT — marketing website
 
-Website for **Contact**, a decision-support system for football referees.
+Website for **ContACT**, a decision-support system for football referees.
 Next.js 14 (App Router) · Tailwind CSS · React Three Fiber + drei · GSAP ScrollTrigger.
 
 ## Run it

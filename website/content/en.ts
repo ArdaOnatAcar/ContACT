@@ -12,9 +12,9 @@ export const SETTINGS = {
 
 export const en = {
   meta: {
-    title: 'Contact — Decision support for referees',
+    title: 'ContACT — Decision support for referees',
     description:
-      'Contact gives referees and the VAR room a second signal on whether a foul is genuine or simulated. The referee decides.',
+      'ContACT gives referees and the VAR room a second signal on whether a foul is genuine or simulated. The referee decides.',
   },
   nav: {
     how: 'How it works',
@@ -34,7 +34,7 @@ export const en = {
     talkLeague: 'Talk to us about your league',
     applyPilot: 'Apply for the pilot',
     scroll: 'Scroll',
-    coreLine: 'The referee decides. Contact shows what the eye can miss.',
+    coreLine: 'The referee decides. ContACT shows what the eye can miss.',
   },
   forms: {
     name: 'Full name',
@@ -68,7 +68,7 @@ export const en = {
     hero: {
       eyebrow: 'Decision support for referees',
       h1: 'Every contact has a face.',
-      sub: 'Contact gives referees a second signal on whether a foul is genuine or simulated.',
+      sub: 'ContACT gives referees a second signal on whether a foul is genuine or simulated.',
     },
     incident: {
       eyebrow: '01 — The incident',
@@ -78,7 +78,7 @@ export const en = {
     face: {
       eyebrow: '02 — Reaction analysis',
       title: 'The face tells the rest.',
-      sub: 'Contact reads how the reaction unfolds — timing, facial movement, where the player looks.',
+      sub: 'ContACT reads how the reaction unfolds — timing, facial movement, where the player looks.',
       card: 'Live reaction analysis',
       delay: 'Reaction delay',
       consistency: 'Pain-expression consistency',
@@ -100,7 +100,7 @@ export const en = {
     },
     referee: {
       eyebrow: '04 — The referee decides',
-      signalCard: 'Contact signal',
+      signalCard: 'ContACT signal',
       signalValue: 'High simulation risk',
       confidence: 'Confidence',
       angles: '7 / 7 angles',
@@ -123,7 +123,7 @@ export const en = {
     partners: { title: 'Pilot partners', soon: 'Pilot partners coming soon' },
     demo: {
       eyebrow: 'Request a demo',
-      title: 'See Contact on a real incident.',
+      title: 'See ContACT on a real incident.',
       sub: 'A 30-minute walkthrough with our team, using footage from your own league if you like.',
     },
   },
@@ -145,7 +145,7 @@ export const en = {
     } as Record<string, string>,
     steps: [
       { k: 'Capture', title: '7 synchronised angles', body: 'Every camera is time-locked to the same clock, so a contact is seen from every side at the same instant.' },
-      { k: 'Detect', title: 'Player and face', body: 'Contact finds the players involved in the incident and locks onto their faces and bodies.' },
+      { k: 'Detect', title: 'Player and face', body: 'ContACT finds the players involved in the incident and locks onto their faces and bodies.' },
       { k: 'Read', title: 'Reaction timing, facial movement, body motion', body: 'It measures how fast the reaction starts, how the face moves and whether the body follows the contact.' },
       { k: 'Signal', title: 'To the referee and the VAR room', body: 'An authenticity signal reaches the referee’s wrist and the VAR monitor in under two seconds.' },
     ],
@@ -252,17 +252,17 @@ export const en = {
   pilot: {
     eyebrow: 'Pilot programme',
     title: 'Join the pilot programme',
-    sub: 'Try Contact in your own stadium without changing a single decision on the pitch.',
+    sub: 'Try ContACT in your own stadium without changing a single decision on the pitch.',
     steps: [
       { k: 'Installation', body: 'Our crew installs seven cameras and the edge server in one day.' },
-      { k: '{matches} matches in shadow mode', body: 'Contact runs silently. The referee never sees the signal.' },
-      { k: 'Results report', body: 'We compare Contact’s signals with the referee’s decisions, incident by incident.' },
+      { k: '{matches} matches in shadow mode', body: 'ContACT runs silently. The referee never sees the signal.' },
+      { k: 'Results report', body: 'We compare ContACT’s signals with the referee’s decisions, incident by incident.' },
     ],
     shadow: {
       title: 'What is shadow mode?',
-      sub: 'The match is played as usual. Afterwards, Contact’s signals are compared with the referee’s calls.',
+      sub: 'The match is played as usual. Afterwards, ContACT’s signals are compared with the referee’s calls.',
       ref: 'Referee decision',
-      contact: 'Contact signal (hidden during the match)',
+      contact: 'ContACT signal (hidden during the match)',
       after: 'After the match',
       agree: 'agree',
       review: 'review',
@@ -305,12 +305,12 @@ export const en = {
   trust: {
     eyebrow: 'Trust & compliance',
     title: 'Built so that trust is the default.',
-    sub: 'Contact supports referees. It never identifies, profiles or judges people.',
+    sub: 'ContACT supports referees. It never identifies, profiles or judges people.',
     journey: ['Camera', 'Analysis', 'Signal', 'Deletion after {hours} h'],
     journeyNotes: ['Captured in the stadium', 'Processed on the edge server', 'Only the signal leaves', 'Raw data erased'],
     principlesTitle: 'Our principles',
     principles: [
-      { k: 'Referee authority stays with the referee', body: 'Contact is decision support. Every call is made by a person on the pitch or in the VAR room.' },
+      { k: 'Referee authority stays with the referee', body: 'ContACT is decision support. Every call is made by a person on the pitch or in the VAR room.' },
       { k: 'No identity profiling', body: 'We do not recognise who a player is, and we do not build emotional or personality profiles.' },
       { k: 'GDPR and KVKK', body: 'Processing follows GDPR and Türkiye’s KVKK, with data processing agreements for every partner.' },
       { k: 'Independent validation', body: 'Accuracy is reviewed by an independent panel of referees, lawyers and data scientists.' },

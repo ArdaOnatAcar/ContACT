@@ -31,7 +31,7 @@ export default function Header() {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-site items-center justify-between px-5 md:px-8">
-        <Link href="/" aria-label="Contact home">
+        <Link href="/" aria-label="ContACT home">
           <Logo />
         </Link>
         <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">

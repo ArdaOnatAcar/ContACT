@@ -1,4 +1,4 @@
-/** Contact logo: a face drawn with the landmark dot-mesh motif. */
+/** ContACT logo: a face drawn with the landmark dot-mesh motif. */
 export default function Logo({ className = '', withText = true }: { className?: string; withText?: boolean }) {
   const ring = Array.from({ length: 18 }, (_, i) => {
     const a = (i / 18) * Math.PI * 2;
@@ -23,7 +23,7 @@ export default function Logo({ className = '', withText = true }: { className?: 
           <line x1={5} y1={-3} x2={0} y2={7.5} />
         </g>
       </svg>
-      {withText && <span className="font-display text-xl font-bold tracking-tight text-white">contact</span>}
+      {withText && <span className="font-display text-xl font-bold tracking-tight text-white">ContACT</span>}
     </span>
   );
 }

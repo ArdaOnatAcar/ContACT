@@ -67,7 +67,7 @@ function HomeStory3D() {
   const whistle = seg(p, 0.925, 0.96);
 
   return (
-    <section ref={container} className="relative" style={{ height: '700vh' }} aria-label="Contact story">
+    <section ref={container} className="relative" style={{ height: '700vh' }} aria-label="ContACT story">
       <div className="sticky top-0 h-screen w-full overflow-hidden">
         <HomeScene progress={progress} slider={slider} />
         {/* vignette for legibility */}

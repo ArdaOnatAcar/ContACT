@@ -49,7 +49,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-white/5 py-5 text-center font-mono text-xs text-mist">
-        © {new Date().getFullYear()} Contact. {f.rights}
+        © {new Date().getFullYear()} ContACT. {f.rights}
       </div>
     </footer>
   );

@@ -2,7 +2,7 @@
   "name": "contact-website",
   "version": "1.0.0",
   "private": true,
-  "description": "Marketing website for Contact — decision support for football referees.",
+  "description": "Marketing website for ContACT — decision support for football referees.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

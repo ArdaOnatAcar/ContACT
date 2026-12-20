@@ -2,9 +2,9 @@ import type { Dict } from './en';
 
 export const tr: Dict = {
   meta: {
-    title: 'Contact — Hakemler için karar desteği',
+    title: 'ContACT — Hakemler için karar desteği',
     description:
-      'Contact, hakeme ve VAR odasına bir faulün gerçek mi yoksa simülasyon mu olduğuna dair ikinci bir sinyal verir. Kararı hakem verir.',
+      'ContACT, hakeme ve VAR odasına bir faulün gerçek mi yoksa simülasyon mu olduğuna dair ikinci bir sinyal verir. Kararı hakem verir.',
   },
   nav: {
     how: 'Nasıl çalışır',
@@ -24,7 +24,7 @@ export const tr: Dict = {
     talkLeague: 'Liginiz için bizimle konuşun',
     applyPilot: 'Pilota başvur',
     scroll: 'Kaydır',
-    coreLine: 'Kararı hakem verir. Contact gözden kaçanı gösterir.',
+    coreLine: 'Kararı hakem verir. ContACT gözden kaçanı gösterir.',
   },
   forms: {
     name: 'Ad soyad',
@@ -58,7 +58,7 @@ export const tr: Dict = {
     hero: {
       eyebrow: 'Hakemler için karar desteği',
       h1: 'Her temasın bir yüzü var.',
-      sub: 'Contact, hakeme bir faulün gerçek mi yoksa simülasyon mu olduğuna dair ikinci bir sinyal verir.',
+      sub: 'ContACT, hakeme bir faulün gerçek mi yoksa simülasyon mu olduğuna dair ikinci bir sinyal verir.',
     },
     incident: {
       eyebrow: '01 — Pozisyon',
@@ -68,7 +68,7 @@ export const tr: Dict = {
     face: {
       eyebrow: '02 — Tepki analizi',
       title: 'Gerisini yüz anlatır.',
-      sub: 'Contact tepkinin nasıl geliştiğini okur: zamanlama, yüz hareketleri ve oyuncunun nereye baktığı.',
+      sub: 'ContACT tepkinin nasıl geliştiğini okur: zamanlama, yüz hareketleri ve oyuncunun nereye baktığı.',
       card: 'Canlı tepki analizi',
       delay: 'Tepki gecikmesi',
       consistency: 'Acı ifadesi tutarlılığı',
@@ -90,7 +90,7 @@ export const tr: Dict = {
     },
     referee: {
       eyebrow: '04 — Kararı hakem verir',
-      signalCard: 'Contact sinyali',
+      signalCard: 'ContACT sinyali',
       signalValue: 'Yüksek simülasyon riski',
       confidence: 'Güven',
       angles: '7 / 7 açı',
@@ -113,7 +113,7 @@ export const tr: Dict = {
     partners: { title: 'Pilot ortaklar', soon: 'Pilot ortaklar yakında' },
     demo: {
       eyebrow: 'Demo talep et',
-      title: 'Contact’ı gerçek bir pozisyonda görün.',
+      title: 'ContACT’ı gerçek bir pozisyonda görün.',
       sub: 'Ekibimizle 30 dakikalık bir tanıtım. İsterseniz kendi liginizden görüntülerle.',
     },
   },
@@ -135,7 +135,7 @@ export const tr: Dict = {
     },
     steps: [
       { k: 'Kayıt', title: 'Senkronize 7 açı', body: 'Tüm kameralar aynı saate kilitlidir, böylece bir temas aynı anda her yönden görülür.' },
-      { k: 'Tespit', title: 'Oyuncu ve yüz', body: 'Contact pozisyondaki oyuncuları bulur, yüzlerini ve vücutlarını takip eder.' },
+      { k: 'Tespit', title: 'Oyuncu ve yüz', body: 'ContACT pozisyondaki oyuncuları bulur, yüzlerini ve vücutlarını takip eder.' },
       { k: 'Okuma', title: 'Tepki zamanı, yüz ve vücut hareketi', body: 'Tepkinin ne kadar hızlı başladığını, yüzün nasıl hareket ettiğini ve vücudun temasla uyumunu ölçer.' },
       { k: 'Sinyal', title: 'Hakeme ve VAR odasına', body: 'Gerçeklik sinyali iki saniyeden kısa sürede hakemin bileğine ve VAR ekranına ulaşır.' },
     ],
@@ -242,17 +242,17 @@ export const tr: Dict = {
   pilot: {
     eyebrow: 'Pilot programı',
     title: 'Pilot programına katılın',
-    sub: 'Contact’ı sahadaki tek bir kararı değiştirmeden kendi stadyumunuzda deneyin.',
+    sub: 'ContACT’ı sahadaki tek bir kararı değiştirmeden kendi stadyumunuzda deneyin.',
     steps: [
       { k: 'Kurulum', body: 'Ekibimiz yedi kamerayı ve uç sunucuyu bir günde kurar.' },
-      { k: 'Gölge modda {matches} maç', body: 'Contact sessizce çalışır. Hakem sinyali hiç görmez.' },
-      { k: 'Sonuç raporu', body: 'Contact’ın sinyallerini hakemin kararlarıyla pozisyon pozisyon karşılaştırırız.' },
+      { k: 'Gölge modda {matches} maç', body: 'ContACT sessizce çalışır. Hakem sinyali hiç görmez.' },
+      { k: 'Sonuç raporu', body: 'ContACT’ın sinyallerini hakemin kararlarıyla pozisyon pozisyon karşılaştırırız.' },
     ],
     shadow: {
       title: 'Gölge mod nedir?',
-      sub: 'Maç her zamanki gibi oynanır. Sonrasında Contact’ın sinyalleri hakemin kararlarıyla karşılaştırılır.',
+      sub: 'Maç her zamanki gibi oynanır. Sonrasında ContACT’ın sinyalleri hakemin kararlarıyla karşılaştırılır.',
       ref: 'Hakem kararı',
-      contact: 'Contact sinyali (maç sırasında gizli)',
+      contact: 'ContACT sinyali (maç sırasında gizli)',
       after: 'Maçtan sonra',
       agree: 'uyumlu',
       review: 'incele',
@@ -295,12 +295,12 @@ export const tr: Dict = {
   trust: {
     eyebrow: 'Güven ve uyum',
     title: 'Güvenin varsayılan olduğu bir tasarım.',
-    sub: 'Contact hakemleri destekler. Kişileri asla tanımlamaz, profillemez ya da yargılamaz.',
+    sub: 'ContACT hakemleri destekler. Kişileri asla tanımlamaz, profillemez ya da yargılamaz.',
     journey: ['Kamera', 'Analiz', 'Sinyal', '{hours} saat sonra silme'],
     journeyNotes: ['Stadyumda kaydedilir', 'Uç sunucuda işlenir', 'Yalnızca sinyal çıkar', 'Ham veri silinir'],
     principlesTitle: 'İlkelerimiz',
     principles: [
-      { k: 'Yetki hakemde kalır', body: 'Contact bir karar destek aracıdır. Her kararı sahadaki ya da VAR odasındaki bir insan verir.' },
+      { k: 'Yetki hakemde kalır', body: 'ContACT bir karar destek aracıdır. Her kararı sahadaki ya da VAR odasındaki bir insan verir.' },
       { k: 'Kimlik profillemesi yok', body: 'Oyuncunun kim olduğunu tanımayız, duygu ya da kişilik profili çıkarmayız.' },
       { k: 'GDPR ve KVKK', body: 'Veri işleme GDPR ve KVKK’ya uygundur, her ortakla veri işleme sözleşmesi yapılır.' },
       { k: 'Bağımsız doğrulama', body: 'Doğruluk; hakem, hukukçu ve veri bilimcilerden oluşan bağımsız bir kurul tarafından incelenir.' },
