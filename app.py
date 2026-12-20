@@ -220,13 +220,12 @@ def render_dashboard() -> None:
     json_files = sorted(Path("outputs").glob("**/report.json")) if Path("outputs").exists() else []
     default_mode_idx = 1 if json_files else 0
     priority_order = [
-        "ronaldo_face_closeup",
-        "rivaldo_2002_dive",
+        "bodyshot_pain_closeup",
         "bellingham_replay",
-        "bellingham_wide",
+        "real_closeup_face",
         "soccernet_a3_closeup",
         "soccernet_a0_closeup",
-        "real_closeup_face",
+        "bellingham_wide",
         "real_wide_match",
         "demo_case",
     ]

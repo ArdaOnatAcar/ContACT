@@ -263,15 +263,20 @@ def _build_closeup_genuine_pain_preset() -> CaseReport:
 
 
 DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
-    "ronaldo_face_closeup": {
-        "title": "Cristiano Ronaldo Yakın Plan — Yüz Optik Kapısı AÇIK (3-Track)",
-        "ground_truth_verdict": "Gerçek Kaynak: Futbolcu Yakın Plan Yüz Görüntüsü (Gerçek Duygusal/Fiziksel Tepki)",
-        "ground_truth_detail": "Projenin asıl amacı olan Track 3 (Yüz Optik Kapısı AÇIK, ~400 px yüz, canlı 478-nokta Face Mesh + Delta-PSPI) örneği.",
+    "bodyshot_pain_closeup": {
+        "title": "Dövüş Sporu: Davis–Garcia Karaciğer Darbesi (Gerçek Vücut Darbesi)",
+        "ground_truth_verdict": "Gerçek Olay: Yüz Dışı Vücut/Karaciğer Darbesi (Temas Doğrulandı)",
+        "ground_truth_detail": "Tam darbe anı yakalandı (90° yan profil olduğu için Yüz Kapısı doğru şekilde kapalı — cepheden yakın çekim gerekir).",
     },
     "bellingham_replay": {
         "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Yakın Tekrar)",
         "ground_truth_verdict": "Gerçek Karar (LaLiga Hakem / VAR): Aldatmaya Yönelik Hareket Değerlendirmesi (Kırmızı Kart)",
         "ground_truth_detail": "Bellingham ceza sahasında ikili mücadele sonrası yerde kalıyor; uzak açı olduğu için Yüz Kapısı kapalı (0 px).",
+    },
+    "real_closeup_face": {
+        "title": "Yakın Plan Yüz Doğrulaması — Yüz Optik Kapısı AÇIK (3-Track)",
+        "ground_truth_verdict": "Gerçek Kaynak: Cepheden Net İnsan Yüzü (Track 3 Optik Kapı Testi)",
+        "ground_truth_detail": "Yüz >= 100 px (337 px), |yaw| <= 25° ve net olduğunda Yüz Optik Kapısı'nın %90.7 YEŞİL açıldığını ve Delta-PSPI ürettiğini gösterir.",
     },
     "rivaldo_2002_dive": {
         "title": "Dünya Kupası 2002 (Brezilya–Türkiye) — Rivaldo Simülasyonu",
@@ -292,11 +297,6 @@ DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
         "title": "Bayern Munich 1–0 Benfica — Ayakta Müdahale (SoccerNet, Şiddet 3/5)",
         "ground_truth_verdict": "Gerçek Etiket (SoccerNet): FAUL — Temas Var (Alt Vücut, Şiddet 3.0)",
         "ground_truth_detail": "Gerçek Şampiyonlar Ligi faulünün 4.2x ağır çekim yakın tekrar açısı.",
-    },
-    "real_closeup_face": {
-        "title": "Yakın Plan Yüz Demosu (Wikimedia CC BY-SA 4.0)",
-        "ground_truth_verdict": "Gerçek Kaynak: Futbol dışı yakın plan yüz videosu (Yüz Kapısı Testi)",
-        "ground_truth_detail": "Track 3 Optik Kalite Kapısı'nın 339 px net yüzde nasıl YEŞİL açıldığını ve Delta-PSPI ürettiğini gösterir.",
     },
     "real_wide_match": {
         "title": "FIFA U-17 Dünya Kupası — Geniş Açı Maç (Wikimedia CC BY-SA 4.0)",
