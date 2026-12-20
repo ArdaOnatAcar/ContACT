@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useLite } from '@/lib/lite';
 import { EXPR } from '@/lib/expressions';
-import FaceSVG from '../ui/FaceSVG';
+import FaceImage from '../ui/FaceImage';
 
 const WhistleScene = dynamic(() => import('../three/WhistleScene'), { ssr: false });
 
@@ -15,7 +15,7 @@ export default function Success({ title, sub, onReset, resetLabel }: { title: st
           <WhistleScene className="absolute inset-0" />
         ) : (
           <div className="relative flex h-full items-center justify-center">
-            <FaceSVG expr={EXPR.whistle} className="h-40 w-40" />
+            <FaceImage person="marco" expr={EXPR.whistle} className="h-56 w-56" />
             <div className="absolute right-4 top-6 h-20 w-14 rotate-12 rounded-md bg-pitch shadow-[0_0_30px_rgba(43,214,123,0.6)]" />
           </div>
         )}

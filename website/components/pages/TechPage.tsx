@@ -6,7 +6,7 @@ import { useLite } from '@/lib/lite';
 import { useScrollProgress } from '@/lib/scroll';
 import { LIBRARY } from '@/lib/library';
 import { EXPR, mixExpr } from '@/lib/expressions';
-import FaceSVG from '../ui/FaceSVG';
+import FaceImage from '../ui/FaceImage';
 import { PageHero, Reveal } from '../ui/Bits';
 import BriefGate from '../forms/BriefGate';
 
@@ -212,13 +212,11 @@ function LibraryCard({ index, title, regions, lite }: { index: number; title: st
         {lite === false ? (
           <ReactionCard index={index} hover={hover} className="absolute inset-0" />
         ) : (
-          <FaceSVG
+          <FaceImage
             expr={on ? item.expr : mixExpr(EXPR.neutral, item.expr, 0)}
-            skin={item.skin}
-            hair={item.hair}
+            person={item.person}
             mesh={on ? 0.9 : 0.3}
-            highlight={on ? item.regions : []}
-            className="absolute inset-0 m-auto h-[80%]"
+            className="absolute inset-0 h-full w-full"
           />
         )}
       </div>

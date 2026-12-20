@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { useLite } from '@/lib/lite';
 import { EXPR } from '@/lib/expressions';
-import FaceSVG from '../ui/FaceSVG';
+import { ROLE_PERSON } from '@/lib/people';
+import FaceImage from '../ui/FaceImage';
 import { PageHero, Reveal } from '../ui/Bits';
 import type { Outfit } from '../three/Character';
 
@@ -65,7 +66,7 @@ export default function SolutionsPage() {
             {lite === false ? (
               <SolutionsScene outfit={cur.outfit as Outfit} sport={sport} className="absolute inset-0" />
             ) : (
-              <FaceSVG expr={EXPR.friendly} mesh={0.4} className="absolute inset-0 m-auto h-56" />
+              <FaceImage person={ROLE_PERSON[cur.outfit]} expr={EXPR.friendly} mesh={0.4} className="absolute inset-0 m-auto h-72" />
             )}
             <div className="absolute bottom-4 left-4 flex gap-2" role="group" aria-label={s.sportTitle}>
               {SPORTS.map((sp, i) => (

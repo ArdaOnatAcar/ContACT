@@ -35,8 +35,12 @@ hosted on Vercel, Netlify, GitHub Pages, Cloudflare Pages or any static host.
   placeholder values (data-retention hours, pilot season, email, LinkedIn URL) are in
   `SETTINGS` at the top of `content/en.ts` — confirm them before launch.
 - **3D:** `components/three/`. One WebGL canvas for the whole site (`GlobalCanvas.tsx`);
-  each 3D block is a drei `<View>`. Characters are procedural (no model files):
-  `Character.tsx` has the toy head with expressions, the landmark dot mesh and full-body athletes.
+  each 3D block is a drei `<View>`. `RealHead.tsx` has the realistic heads (expressions, eyes,
+  blinking, tracking dots) and `RealBody.tsx` the players and officials (kits, poses, running).
+- **People:** `lib/people.ts` (who appears where, hair, eyes, skin). They are invented characters
+  built from [MakeHuman](https://static.makehumancommunity.org) parts (CC0 1.0), not real persons.
+  Models are in `public/heads/`, built by `tools/build_heads.py` and `tools/build_bodies.py`;
+  the pictures for phones are in `public/faces/`.
 - **Expressions:** `lib/expressions.ts` (presets, the 0–4 s sample incident and its risk score).
 - **Camera layout:** `lib/cameras.ts` (positions, aim and coverage of all 7 cameras).
 - **Home scroll story timing:** `STORY` in `components/three/HomeScene.tsx`.
@@ -52,5 +56,5 @@ or in your host's environment variables. The JSON body includes `form: "demo" | 
 ## Mobile and accessibility
 
 On screens under 768 px, with `prefers-reduced-motion`, or without WebGL, no 3D is loaded:
-the site switches to light SVG versions of the scenes (`?lite=1` / `?lite=0` forces either mode
+the site switches to light picture versions of the scenes (`?lite=1` / `?lite=0` forces either mode
 for testing). Forms have labels and error messages; colours meet contrast on the dark background.

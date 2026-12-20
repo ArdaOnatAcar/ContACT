@@ -29,10 +29,10 @@ function Inner() {
   });
   return (
     <>
-      <PerspectiveCamera makeDefault position={[0, 2.0, 5.4]} fov={34} onUpdate={(c) => c.lookAt(0, 1.65, 0)} />
+      <PerspectiveCamera makeDefault position={[0, 2.2, 4.4]} fov={34} onUpdate={(c) => c.lookAt(0, 2.08, 0)} />
       <NightLights intensity={1.6} />
       <group rotation={[0, -0.25, 0]}>
-        <Athlete outfit="referee" skin="#E7B08A" hairStyle="buzz" pose={() => st.pose} expr={() => st.expr} card="#2BD67B" />
+        <Athlete outfit="referee" person="marco" pose={() => st.pose} expr={() => st.expr} card="#2BD67B" />
       </group>
     </>
   );

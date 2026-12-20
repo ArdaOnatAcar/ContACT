@@ -36,7 +36,7 @@ const REF = new THREE.Vector3(-31, 0, -9);
 const CONTACT = new THREE.Vector3(-41.2, 0, 2.2);
 const B_START = new THREE.Vector3(-29.5, 0, 2.6);
 const A_START = new THREE.Vector3(-45, 0, -7);
-const SCALE = 0.75;
+const SCALE = 0.69; // athletes are 2.68 units tall, so about 1.85 m on the pitch
 
 type Cam = { pos: THREE.Vector3; look: THREE.Vector3; up: THREE.Vector3; fov: number };
 
@@ -92,25 +92,25 @@ function Scene({ progress, slider }: { progress: MutableRefObject<number>; slide
   // Camera key frames ------------------------------------------------------
   const K = useMemo(() => {
     const k0: Cam = { pos: HERO.clone().add(new THREE.Vector3(0, 0.2, 6.6)), look: HERO.clone().add(new THREE.Vector3(-2.0, 0.1, 0)), up: new THREE.Vector3(0, 1, 0), fov: 38 };
-    const k1: Cam = { pos: new THREE.Vector3(-34, 6.8, 15.5), look: new THREE.Vector3(-40.5, 0.6, 1), up: new THREE.Vector3(0, 1, 0), fov: 40 };
-    const k1b: Cam = { pos: new THREE.Vector3(-35.5, 5.2, 12.5), look: new THREE.Vector3(-41.5, 0.5, 1.5), up: new THREE.Vector3(0, 1, 0), fov: 40 };
+    const k1: Cam = { pos: new THREE.Vector3(-35.6, 3.5, 10.4), look: new THREE.Vector3(-39.8, 0.75, 1), up: new THREE.Vector3(0, 1, 0), fov: 40 };
+    const k1b: Cam = { pos: new THREE.Vector3(-37.4, 2.7, 8.4), look: new THREE.Vector3(-42, 0.45, 1.5), up: new THREE.Vector3(0, 1, 0), fov: 40 };
     const k3: Cam = { pos: SCEN.clone().add(new THREE.Vector3(0, 0, 4.8)), look: SCEN.clone(), up: new THREE.Vector3(0, 1, 0), fov: 38 };
-    const refHead = REF.clone().add(new THREE.Vector3(0, 1.65, 0));
+    const refHead = REF.clone().add(new THREE.Vector3(0, 1.66, 0));
     const k4: Cam = {
-      pos: refHead.clone().add(refFwd.clone().multiplyScalar(4.4)).add(refLeft.clone().multiplyScalar(0.4)).add(new THREE.Vector3(0, 0.2, 0)),
-      look: refHead.clone().sub(refLeft.clone().multiplyScalar(1.05)).add(new THREE.Vector3(0, -0.35, 0)),
+      pos: refHead.clone().add(refFwd.clone().multiplyScalar(2.3)).add(refLeft.clone().multiplyScalar(0.25)).add(new THREE.Vector3(0, 0.05, 0)),
+      look: refHead.clone().sub(refLeft.clone().multiplyScalar(0.55)).add(new THREE.Vector3(0, -0.24, 0)),
       up: new THREE.Vector3(0, 1, 0),
       fov: 38,
     };
-    const k4b: Cam = { ...k4, pos: k4.pos.clone().add(refFwd.clone().multiplyScalar(-0.35)) };
+    const k4b: Cam = { ...k4, pos: k4.pos.clone().add(refFwd.clone().multiplyScalar(-0.45)) };
     return { k0, k1, k1b, k3, k4, k4b };
   }, [refFwd, refLeft]);
 
   const faceCam = (): Cam => {
     const h = bHead.current ? bHead.current.getWorldPosition(tmp.head) : CONTACT;
     return {
-      pos: h.clone().add(new THREE.Vector3(0, 2.75, 0)),
-      look: h.clone().add(new THREE.Vector3(0, 0, 0.62)),
+      pos: h.clone().add(new THREE.Vector3(0, 0.72, 0)),
+      look: h.clone().add(new THREE.Vector3(0, 0, 0.16)),
       up: new THREE.Vector3(1, 0, 0),
       fov: 40,
     };
@@ -236,18 +236,18 @@ function Scene({ progress, slider }: { progress: MutableRefObject<number>; slide
 
       {/* hero head */}
       <group ref={heroG} position={HERO}>
-        <Head expr={() => st.heroExpr} mesh={{ on: 0.75, color: '#2BD67B' }} skin="#D99A70" hair="#1F1611" hairStyle="curly" />
+        <Head expr={() => st.heroExpr} mesh={{ on: 0.75, color: '#2BD67B' }} person="malik" />
       </group>
 
       {/* incident */}
       <group ref={bRoot} rotation={[0, -Math.PI / 2, 0]} scale={SCALE}>
-        <Athlete outfit="kit" kit="#2F6BFF" hairStyle="short" skin="#E7B08A" headRef={bHead} pose={() => st.bPose} expr={() => st.bExpr} mesh={() => st.bMesh} />
+        <Athlete outfit="kit" kit="#2F6BFF" person="deniz" headRef={bHead} pose={() => st.bPose} expr={() => st.bExpr} mesh={() => st.bMesh} />
       </group>
       <group ref={aRoot} scale={SCALE}>
-        <Athlete outfit="kit" kit="#F4F6FA" shorts="#1B2130" socks="#F4F6FA" skin="#B9805A" hair="#16100C" hairStyle="buzz" pose={() => st.aPose} expr={EXPR.focus} />
+        <Athlete outfit="kit" kit="#F4F6FA" shorts="#1B2130" socks="#F4F6FA" person="malik" pose={() => st.aPose} expr={EXPR.focus} />
       </group>
       <group position={REF} rotation={[0, refYaw, 0]} scale={SCALE}>
-        <Athlete outfit="referee" skin="#F0C29E" hair="#3A2A20" hairStyle="buzz" pose={() => st.refPose} expr={() => st.refExpr} wristScreen={() => st.wrist} />
+        <Athlete outfit="referee" person="marco" pose={() => st.refPose} expr={() => st.refExpr} wristScreen={() => st.wrist} />
       </group>
       <mesh ref={burst} position={[CONTACT.x - 0.3, 0.9, CONTACT.z + 0.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.6, 0.05, 8, 40]} />
@@ -256,8 +256,8 @@ function Scene({ progress, slider }: { progress: MutableRefObject<number>; slide
 
       {/* two scenarios, same head, wiped with clipping planes */}
       <group ref={scenG} position={SCEN}>
-        <Head expr={EXPR.genuine} mesh={{ on: 0.85, color: '#2BD67B' }} clip={clipA} skin="#E7B08A" hairStyle="short" />
-        <Head expr={EXPR.simulation} mesh={{ on: 0.85, color: '#FF4D4D' }} clip={clipB} skin="#E7B08A" hairStyle="short" />
+        <Head expr={EXPR.genuine} mesh={{ on: 0.85, color: '#2BD67B' }} clip={clipA} person="deniz" kit="#2F6BFF" />
+        <Head expr={EXPR.simulation} mesh={{ on: 0.85, color: '#FF4D4D' }} clip={clipB} person="deniz" kit="#2F6BFF" />
       </group>
     </>
   );

@@ -3,11 +3,11 @@ import dynamic from 'next/dynamic';
 import { useI18n } from '@/lib/i18n';
 import { useLite } from '@/lib/lite';
 import { EXPR } from '@/lib/expressions';
-import FaceSVG from '../ui/FaceSVG';
+import { TEAM } from '@/lib/people';
+import FaceImage from '../ui/FaceImage';
 import { PageHero, Reveal } from '../ui/Bits';
 
 const TeamHead = dynamic(() => import('../three/TeamHead'), { ssr: false });
-const SKINS = ['#E7B08A', '#B9805A', '#F0C29E', '#E9B896'];
 // Add real photos here when ready, e.g. '/team/member-1.jpg' (put the files in /public/team/).
 const PHOTOS: string[] = [];
 
@@ -31,7 +31,7 @@ export default function AboutPage() {
                   {lite === false ? (
                     <TeamHead index={i} className="absolute inset-0" />
                   ) : (
-                    <FaceSVG expr={EXPR.friendly} skin={SKINS[i % 4]} className="absolute inset-0 m-auto h-[75%]" />
+                    <FaceImage expr={EXPR.friendly} person={TEAM[i % TEAM.length]} className="absolute inset-0 h-full w-full" />
                   )}
                   <div
                     className="absolute inset-0 flex items-end justify-center bg-gradient-to-b from-night2 to-night bg-cover bg-center opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus:opacity-100"

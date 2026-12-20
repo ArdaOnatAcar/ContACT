@@ -8,7 +8,7 @@ import { useScrollProgress } from '@/lib/scroll';
 import { CAMERAS, type CamId } from '@/lib/cameras';
 import { INCIDENT_KEYS, incidentScore, riskColor, sampleExpr } from '@/lib/expressions';
 import CameraMap from '../how/CameraMap';
-import FaceSVG from '../ui/FaceSVG';
+import FaceImage from '../ui/FaceImage';
 import { Gauge, PageHero, Reveal, Sparkline } from '../ui/Bits';
 import BriefGate from '../forms/BriefGate';
 
@@ -210,7 +210,7 @@ function IncidentPlayer({ lite }: { lite: boolean | null }) {
           {lite === false ? (
             <IncidentHead time={tRef} className="absolute inset-0" />
           ) : (
-            <FaceSVG expr={sampleExpr(INCIDENT_KEYS, time)} mesh={0.9} meshColor={riskColor(score)} className="absolute inset-0 m-auto h-[80%]" />
+            <FaceImage expr={sampleExpr(INCIDENT_KEYS, time)} mesh={0.9} meshColor={riskColor(score)} className="absolute inset-0 m-auto h-[90%]" />
           )}
           <div className="pointer-events-none absolute left-4 top-4 font-mono text-xs text-mist">CAM 1 + 3 + R · face track</div>
         </div>

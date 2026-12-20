@@ -7,18 +7,13 @@ import { Athlete, type Outfit, type Pose } from './Character';
 import { NightLights, StadiumLights, makeCourtTexture, type Sport } from './Stadium';
 import { EXPR } from '@/lib/expressions';
 import { ease } from '@/lib/math';
+import { ROLE_PERSON } from '@/lib/people';
 
-const LOOK: Record<string, { skin: string; hair: string; style: 'short' | 'curly' | 'bun' | 'buzz' }> = {
-  federation: { skin: '#D99A70', hair: '#3A2A20', style: 'short' },
-  league: { skin: '#F0C29E', hair: '#7A4B2A', style: 'bun' },
-  club: { skin: '#8C5A3C', hair: '#0F0B08', style: 'curly' },
-  broadcaster: { skin: '#E7B08A', hair: '#2B1D16', style: 'buzz' },
-};
 
 export default function SolutionsScene({ outfit, sport, className }: { outfit: Outfit; sport: Sport; className?: string }) {
   return (
     <View className={className}>
-      <PerspectiveCamera makeDefault position={[0, 2.0, 8.4]} fov={34} onUpdate={(c) => c.lookAt(0, 1.5, 0)} />
+      <PerspectiveCamera makeDefault position={[0, 1.9, 6.9]} fov={34} onUpdate={(c) => c.lookAt(0, 1.38, 0)} />
       <NightLights intensity={1.2} />
       <StadiumLights radius={60} count={220} />
       <Court sport={sport} />
@@ -79,10 +74,10 @@ function Character({ outfit }: { outfit: Outfit }) {
     g.current.rotation.y = -0.35 + (1 - ease(spin.current)) * Math.PI * 2 + Math.sin(clock.elapsedTime * 0.6) * 0.08;
     pose.wave = spin.current > 0.85 ? Math.max(0, Math.sin(clock.elapsedTime * 0.7)) * 0.9 : 0;
   });
-  const l = LOOK[outfit] ?? LOOK.club;
+  const l = ROLE_PERSON[outfit] ?? 'malik';
   return (
     <group ref={g}>
-      <Athlete key={outfit} outfit={outfit} skin={l.skin} hair={l.hair} hairStyle={l.style} expr={EXPR.friendly} pose={pose} />
+      <Athlete key={outfit} outfit={outfit} person={l} expr={EXPR.friendly} pose={pose} />
     </group>
   );
 }

@@ -1,4 +1,4 @@
-// Facial expression parameters shared by the 3D heads and the SVG fallback faces.
+// Facial expression parameters shared by the 3D heads and their pictures (components/ui/FaceImage).
 
 export type Expr = {
   browIn: number; // -1 angry (inner down) .. 1 pain/sad (inner up)

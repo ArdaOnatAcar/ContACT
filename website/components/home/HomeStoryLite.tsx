@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { EXPR } from '@/lib/expressions';
-import FaceSVG from '../ui/FaceSVG';
+import FaceImage from '../ui/FaceImage';
 import { Gauge, Metric, Reveal } from '../ui/Bits';
 
 /** Mobile / reduced-motion version of the home story: no WebGL, no pinning. */
@@ -14,7 +14,7 @@ export default function HomeStoryLite() {
   return (
     <div className="relative z-10">
       <section className="mx-auto max-w-site px-5 pb-16 pt-32">
-        <FaceSVG expr={EXPR.friendly} mesh={0.8} skin="#D99A70" hair="#1F1611" className="mx-auto mb-8 h-48 w-48" />
+        <FaceImage expr={EXPR.friendly} mesh={0.8} person="malik" className="mx-auto mb-8 h-64 w-64" />
         <p className="eyebrow">{h.hero.eyebrow}</p>
         <h1 className="mt-4 font-display text-5xl font-bold leading-[1.02] tracking-tight">{h.hero.h1}</h1>
         <p className="mt-5 text-lg text-mist">{h.hero.sub}</p>
@@ -53,7 +53,7 @@ export default function HomeStoryLite() {
           <p className="eyebrow">{h.face.eyebrow}</p>
           <h2 className="mt-3 font-display text-3xl font-bold">{h.face.title}</h2>
           <p className="mt-3 text-mist">{h.face.sub}</p>
-          <FaceSVG expr={EXPR.simulation} mesh={0.9} meshColor="#FF4D4D" className="mx-auto my-8 h-52 w-52" />
+          <FaceImage expr={EXPR.simulation} mesh={0.9} meshColor="#FF4D4D" className="mx-auto my-8 h-64 w-64" />
           <div className="glass p-5">
             <Metric label={h.face.delay} value="0.8 s" />
             <Metric label={h.face.consistency} value="23%" color="#FF4D4D" />
@@ -71,9 +71,9 @@ export default function HomeStoryLite() {
         <h2 className="mt-3 font-display text-3xl font-bold">{h.scenarios.title}</h2>
         <p className="mt-3 text-mist">{h.scenarios.sub}</p>
         <div className="relative mx-auto mt-8 aspect-square max-w-sm">
-          <FaceSVG expr={EXPR.simulation} mesh={0.9} meshColor="#FF4D4D" className="absolute inset-0 h-full w-full" />
+          <FaceImage expr={EXPR.simulation} mesh={0.9} meshColor="#FF4D4D" className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - sl}% 0 0)` }}>
-            <FaceSVG expr={EXPR.genuine} mesh={0.9} className="h-full w-full bg-night" />
+            <FaceImage expr={EXPR.genuine} mesh={0.9} className="h-full w-full bg-night" />
           </div>
           <div className="absolute inset-y-0 w-px bg-white" style={{ left: `${sl}%` }} />
         </div>

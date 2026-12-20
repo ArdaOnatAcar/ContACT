@@ -13,7 +13,7 @@ const B_POS = new THREE.Vector3(-40.6, 0, 2.6);
 const A_POS = new THREE.Vector3(-42.2, 0, 1.0);
 const REF_POS = new THREE.Vector3(-26, 0, -6);
 const INCIDENT = new THREE.Vector3(-41.3, 1.1, 1.8);
-const S = 0.75;
+const S = 0.69;
 
 function CamRig({ position, target, height, tilt }: { position: [number, number, number]; target: THREE.Vector3; height: number; tilt: number }) {
   const yaw = Math.atan2(target.x - position[0], target.z - position[2]);
@@ -56,10 +56,10 @@ function Match({ bExpr, bMesh, refPose, hideCam }: { hideCam?: CamId; bExpr?: ()
         <Athlete kit="#2F6BFF" expr={bExpr ?? EXPR.focus} mesh={bMesh} pose={{ armsUp: 0.15 }} />
       </group>
       <group position={A_POS} rotation={[0, 2.2, 0]} scale={S}>
-        <Athlete kit="#F4F6FA" shorts="#1B2130" socks="#F4F6FA" skin="#B9805A" hair="#16100C" hairStyle="buzz" expr={EXPR.focus} pose={{ armsUp: 0.3 }} />
+        <Athlete kit="#F4F6FA" shorts="#1B2130" socks="#F4F6FA" person="malik" expr={EXPR.focus} pose={{ armsUp: 0.3 }} />
       </group>
       <group visible={hideCam !== 'R'} position={REF_POS} rotation={[0, refYaw, 0]} scale={S}>
-        <Athlete outfit="referee" skin="#F0C29E" hairStyle="buzz" expr={EXPR.focus} pose={refPose} />
+        <Athlete outfit="referee" person="marco" expr={EXPR.focus} pose={refPose} />
       </group>
     </>
   );
@@ -98,6 +98,11 @@ function FrameInner({ selected }: { selected: CamId }) {
     cam.current.position.lerp(tgtPos, k);
     look.current.lerp(tgtLook, k);
     cam.current.lookAt(look.current);
+    const fov = THREE.MathUtils.lerp(cam.current.fov, c.id === 'R' ? 26 : 36, k);
+    if (Math.abs(fov - cam.current.fov) > 0.01) {
+      cam.current.fov = fov;
+      cam.current.updateProjectionMatrix();
+    }
   });
   return (
     <>
@@ -130,14 +135,14 @@ function StepsInner({ progress }: { progress: MutableRefObject<number> }) {
   const pulses = useRef<THREE.Mesh[]>([]);
   const st = useRef({ expr: EXPR.focus, mesh: { on: 0, color: '#2BD67B' }, ref: { wrist: 0 } }).current;
   const headWorld = useMemo(() => {
-    // B's head: body scale 0.75, head at 2.5 → ~1.9 m; facing yaw 0.5
+    // B's head: body scale S, eyes at 2.5 → ~1.7 m; facing yaw 0.5
     return new THREE.Vector3(B_POS.x, 2.5 * S, B_POS.z);
   }, []);
   const faceDir = useMemo(() => new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)), []);
   const keys = useMemo<[number, K][]>(() => {
     const k0 = { pos: new THREE.Vector3(-8, 52, 66), look: new THREE.Vector3(-6, 0, 2) };
-    const k1 = { pos: new THREE.Vector3(-33, 6.5, 13), look: new THREE.Vector3(-41, 1, 1.8) };
-    const k2 = { pos: headWorld.clone().add(faceDir.clone().multiplyScalar(2.3)).add(new THREE.Vector3(-0.35, 0.05, 0)), look: headWorld.clone().add(new THREE.Vector3(0.25, 0, 0)) };
+    const k1 = { pos: new THREE.Vector3(-36.4, 3.2, 8.6), look: new THREE.Vector3(-41, 0.95, 1.8) };
+    const k2 = { pos: headWorld.clone().add(faceDir.clone().multiplyScalar(0.62)).add(new THREE.Vector3(-0.09, 0.01, 0)), look: headWorld.clone().add(new THREE.Vector3(0.06, -0.01, 0)) };
     const k3 = { pos: new THREE.Vector3(-30, 11, 22), look: new THREE.Vector3(-33, 1, -1) };
     return [
       [0, k0], [0.17, k0], [0.3, k1], [0.42, k1], [0.55, k2], [0.67, k2], [0.8, k3], [1, k3],
@@ -208,15 +213,15 @@ function StepsInner({ progress }: { progress: MutableRefObject<number> }) {
       </group>
       <group ref={boxes} position={[0, 0, 0]}>
         {[
-          [B_POS, 1.4, 2.3, '#2BD67B'],
-          [A_POS, 1.4, 2.3, '#2BD67B'],
+          [B_POS, 0.95, 1.95, '#2BD67B'],
+          [A_POS, 0.95, 1.95, '#2BD67B'],
         ].map(([pos, w, h, col], k) => (
           <lineSegments key={k} geometry={boxEdges} position={[(pos as THREE.Vector3).x, (h as number) / 2, (pos as THREE.Vector3).z]} scale={[w as number, h as number, w as number]}>
             <lineBasicMaterial color={col as string} transparent />
           </lineSegments>
         ))}
         {[B_POS, A_POS].map((pos, k) => (
-          <lineSegments key={`f${k}`} geometry={boxEdges} position={[pos.x, 1.87, pos.z]} scale={[0.85, 0.85, 0.85]}>
+          <lineSegments key={`f${k}`} geometry={boxEdges} position={[pos.x, 2.5 * S, pos.z]} scale={[0.36, 0.36, 0.36]}>
             <lineBasicMaterial color="#FFC93C" transparent />
           </lineSegments>
         ))}
@@ -279,7 +284,7 @@ function HeadByTime({ time }: { time: MutableRefObject<number> }) {
   });
   return (
     <group ref={g}>
-      <Head expr={() => st.expr} mesh={() => st.mesh} skin="#E7B08A" hairStyle="short" />
+      <Head expr={() => st.expr} mesh={() => st.mesh} person="deniz" kit="#2F6BFF" />
     </group>
   );
 }

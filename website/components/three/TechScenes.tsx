@@ -171,7 +171,7 @@ function CardHead({ index, hover }: { index: number; hover: MutableRefObject<boo
   });
   return (
     <group ref={g}>
-      <Head expr={() => st.expr} mesh={() => st.mesh} skin={item.skin} hair={item.hair} hairStyle={item.style} />
+      <Head expr={() => st.expr} mesh={() => st.mesh} person={item.person} seed={index} />
     </group>
   );
 }
