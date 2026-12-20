@@ -112,6 +112,22 @@ def test_fall_aware_pair_and_target_point_selection() -> None:
     assert hinted[0].target_roi.track_id == 10
 
 
+def test_foreground_filter_ignores_small_crowd_spectators() -> None:
+    tracked_per_frame = []
+    for idx in range(20):
+        # Two tiny overlapping spectators sitting in background crowd (height = 110)
+        crowd_a = (1, (40.0, 60.0, 110.0, 170.0), 0.90)
+        crowd_b = (2, (50.0, 65.0, 120.0, 175.0), 0.90)
+        # Two large foreground athletes fighting (height = 450)
+        fighter_a = (10, (180.0 + idx * 3.0, 120.0, 420.0 + idx * 3.0, 570.0), 0.92)
+        fighter_b = (11, (540.0 - idx * 4.0, 130.0, 780.0 - idx * 4.0, 580.0), 0.91)
+        tracked_per_frame.append([crowd_a, crowd_b, fighter_a, fighter_b])
+
+    frames, _, _ = analyze_tracked_detections(tracked_per_frame, fps=30.0, frame_w=1170, frame_h=720)
+    assert frames[0].target_roi is not None
+    assert frames[0].target_roi.track_id in {10, 11}
+
+
 def test_run_contact_track_smoke_with_yolo(synthetic_video_path: Path) -> None:
     frames, contact_ts, zone = run_contact_track(str(synthetic_video_path))
     assert len(frames) == 30

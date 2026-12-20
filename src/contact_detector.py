@@ -113,7 +113,7 @@ class SimpleIoUTracker:
         self,
         iou_threshold: float = 0.10,
         max_center_dist_norm: float = 1.25,
-        max_age: int = 10,
+        max_age: int = 25,
     ) -> None:
         self.iou_threshold = iou_threshold
         self.max_center_dist_norm = max_center_dist_norm
@@ -137,6 +137,9 @@ class SimpleIoUTracker:
                 for di, (dbox, _dconf) in enumerate(detections):
                     dcx, dcy = _box_center(dbox)
                     dh = _box_height(dbox)
+                    scale_ratio = dh / max(1.0, th)
+                    if scale_ratio < 0.50 or scale_ratio > 2.0:
+                        continue
                     iou = compute_iou(tr.box, dbox)
                     dist_norm = float(np.hypot(dcx - tcx, dcy - tcy) / max(1.0, 0.5 * (th + dh)))
                     if iou >= self.iou_threshold or dist_norm <= self.max_center_dist_norm:
@@ -216,26 +219,61 @@ def _track_collapse_score(
     return float(np.clip(0.35 * cy_drop + 0.35 * h_shrink + 0.30 * min(1.5, ar_flat), 0.0, 1.5))
 
 
+def _track_median_heights(
+    tracked_per_frame: list[list[TrackedDetection]],
+) -> dict[int, float]:
+    """Compute representative upright box height (75th percentile) per track ID."""
+    heights: dict[int, list[float]] = {}
+    for dets in tracked_per_frame:
+        for tid, box, _ in dets:
+            heights.setdefault(tid, []).append(_box_height(box))
+    return {tid: float(np.percentile(hs, 75)) for tid, hs in heights.items() if hs}
+
+
+def _foreground_track_ids(
+    tracked_per_frame: list[list[TrackedDetection]],
+    min_rel_height: float = 0.45,
+) -> set[int]:
+    """Keep foreground athletes (ignoring small background crowd spectators)."""
+    med_h = _track_median_heights(tracked_per_frame)
+    if not med_h:
+        return set()
+    max_h = max(med_h.values())
+    fg = {tid for tid, h in med_h.items() if h >= min_rel_height * max_h}
+    return fg if len(fg) >= 2 else set(med_h.keys())
+
+
 def _resolve_preferred_track_id(
     tracked_per_frame: list[list[TrackedDetection]],
     target_point_norm: tuple[float, float],
     frame_w: int,
     frame_h: int,
+    allowed_tids: Optional[set[int]] = None,
 ) -> Optional[int]:
-    """Find the track whose earliest appearance is closest to the normalized (x, y) point."""
+    """Find the allowed track closest to (or containing) the normalized (x, y) point."""
     tx = float(np.clip(target_point_norm[0], 0.0, 1.0)) * max(1.0, float(frame_w))
     ty = float(np.clip(target_point_norm[1], 0.0, 1.0)) * max(1.0, float(frame_h))
-    first_seen: dict[int, tuple[int, float]] = {}
+    candidates: dict[int, tuple[int, bool, float]] = {}
     for fidx, dets in enumerate(tracked_per_frame):
         for tid, box, _ in dets:
-            if tid not in first_seen:
-                cx, cy = _box_center(box)
-                dist = float(np.hypot(cx - tx, cy - ty))
-                first_seen[tid] = (fidx, dist)
-    if not first_seen:
+            if allowed_tids is not None and tid not in allowed_tids:
+                continue
+            if tid in candidates:
+                continue
+            x1, y1, x2, y2 = box
+            contains = (x1 <= tx <= x2) and (y1 <= ty <= y2)
+            cx, cy = _box_center(box)
+            dist = float(np.hypot(cx - tx, cy - ty))
+            candidates[tid] = (fidx, contains, dist)
+    if not candidates:
         return None
-    # Prefer tracks appearing early near the hinted point
-    return min(first_seen.keys(), key=lambda tid: first_seen[tid][1] + first_seen[tid][0] * 1.5)
+    return min(
+        candidates.keys(),
+        key=lambda tid: (
+            0 if candidates[tid][1] else 1,
+            candidates[tid][2] + candidates[tid][0] * 1.5,
+        ),
+    )
 
 
 def _select_primary_pair(
@@ -243,42 +281,71 @@ def _select_primary_pair(
     frame_w: int = 1,
     frame_h: int = 1,
     target_point_norm: Optional[tuple[float, float]] = None,
+    target_track_id: Optional[int] = None,
 ) -> tuple[Optional[tuple[int, int]], Optional[int]]:
-    """Select the primary interacting pair and optional preferred target track ID."""
-    preferred_tid: Optional[int] = None
-    if target_point_norm is not None:
+    """Select the primary interacting foreground pair and optional preferred target track ID."""
+    med_h = _track_median_heights(tracked_per_frame)
+    fg_ids = _foreground_track_ids(tracked_per_frame, min_rel_height=0.45)
+
+    preferred_tid: Optional[int] = target_track_id
+    if preferred_tid is None and target_point_norm is not None:
         preferred_tid = _resolve_preferred_track_id(
-            tracked_per_frame, target_point_norm, frame_w, frame_h
+            tracked_per_frame, target_point_norm, frame_w, frame_h, allowed_tids=fg_ids
         )
 
-    pair_scores: dict[tuple[int, int], float] = {}
-    track_ids: set[int] = set()
-    for dets in tracked_per_frame:
-        n = len(dets)
-        for i in range(n):
-            tid_a, box_a, _ = dets[i]
-            track_ids.add(tid_a)
-            for j in range(i + 1, n):
-                tid_b, box_b, _ = dets[j]
-                track_ids.add(tid_b)
-                pair = (min(tid_a, tid_b), max(tid_a, tid_b))
-                iou = compute_iou(box_a, box_b)
-                dist = _pair_distance_norm(box_a, box_b)
-                score = iou * 2.0 + max(0.0, 1.5 - dist)
-                if score > pair_scores.get(pair, -1.0):
-                    pair_scores[pair] = score
+    def _collect_pairs(allowed: Optional[set[int]]) -> tuple[dict[tuple[int, int], float], dict[tuple[int, int], int], set[int]]:
+        scores: dict[tuple[int, int], float] = {}
+        cooccur: dict[tuple[int, int], int] = {}
+        tids: set[int] = set()
+        for dets in tracked_per_frame:
+            n = len(dets)
+            for i in range(n):
+                tid_a, box_a, _ = dets[i]
+                if allowed is not None and tid_a not in allowed:
+                    continue
+                tids.add(tid_a)
+                for j in range(i + 1, n):
+                    tid_b, box_b, _ = dets[j]
+                    if allowed is not None and tid_b not in allowed:
+                        continue
+                    tids.add(tid_b)
+                    pair = (min(tid_a, tid_b), max(tid_a, tid_b))
+                    cooccur[pair] = cooccur.get(pair, 0) + 1
+                    iou = compute_iou(box_a, box_b)
+                    dist = _pair_distance_norm(box_a, box_b)
+                    score = iou * 2.0 + max(0.0, 1.5 - dist)
+                    if score > scores.get(pair, -1.0):
+                        scores[pair] = score
+        return scores, cooccur, tids
+
+    pair_scores, pair_cooccur, track_ids = _collect_pairs(fg_ids)
+    if not pair_scores:
+        pair_scores, pair_cooccur, track_ids = _collect_pairs(None)
     if not pair_scores:
         return None, preferred_tid
+
+    max_h = max(med_h.values(), default=1.0)
+    max_co = max(pair_cooccur.values(), default=1)
+
+    def _scale_longevity(p: tuple[int, int]) -> float:
+        prominence = (med_h.get(p[0], 0.0) * med_h.get(p[1], 0.0)) / max(1.0, max_h * max_h)
+        longevity = pair_cooccur.get(p, 1) / max(1, max_co)
+        return 0.45 + 0.75 * prominence + 0.45 * longevity
 
     if preferred_tid is not None:
         hint_pairs = {p: s for p, s in pair_scores.items() if preferred_tid in p}
         if hint_pairs:
-            return max(hint_pairs, key=lambda p: hint_pairs[p]), preferred_tid
+            return (
+                max(hint_pairs, key=lambda p: hint_pairs[p] * _scale_longevity(p)),
+                preferred_tid,
+            )
 
-    # Fall-aware weighting: favor pairs where at least one player collapses/flattens
+    # Fall-aware + foreground scale/longevity weighting
     collapse_map = {tid: _track_collapse_score(tracked_per_frame, tid) for tid in track_ids}
     weighted_scores = {
-        p: s * (1.0 + 1.5 * max(collapse_map.get(p[0], 0.0), collapse_map.get(p[1], 0.0)))
+        p: s
+        * _scale_longevity(p)
+        * (1.0 + 1.5 * max(collapse_map.get(p[0], 0.0), collapse_map.get(p[1], 0.0)))
         for p, s in pair_scores.items()
     }
     return max(weighted_scores, key=lambda p: weighted_scores[p]), preferred_tid
@@ -335,6 +402,7 @@ def analyze_tracked_detections(
     frame_h: int,
     roi_pad_ratio: float = 0.35,
     target_point_norm: Optional[tuple[float, float]] = None,
+    target_track_id: Optional[int] = None,
 ) -> tuple[list[FrameContact], float, ContactZone]:
     """Compute Track 1 FrameContact sequence, peak contact_timestamp_s, and contact_zone."""
     n_frames = len(tracked_per_frame)
@@ -343,7 +411,11 @@ def analyze_tracked_detections(
 
     safe_fps = float(fps) if fps > 0.0 else 30.0
     pair, preferred_tid = _select_primary_pair(
-        tracked_per_frame, frame_w=frame_w, frame_h=frame_h, target_point_norm=target_point_norm
+        tracked_per_frame,
+        frame_w=frame_w,
+        frame_h=frame_h,
+        target_point_norm=target_point_norm,
+        target_track_id=target_track_id,
     )
 
     if pair is None:
@@ -472,7 +544,7 @@ def analyze_tracked_detections(
             )
             last_target_roi = target_roi
             last_target_age = 0
-        elif last_target_roi is not None and last_target_age < 5:
+        elif last_target_roi is not None and last_target_age < 15:
             last_target_age += 1
             target_roi = PlayerROI(
                 frame_idx=idx,
@@ -545,6 +617,7 @@ def run_contact_track(
     roi_pad_ratio: float = 0.35,
     detector: Optional[DetectorFn] = None,
     target_point_norm: Optional[tuple[float, float]] = None,
+    target_track_id: Optional[int] = None,
 ) -> tuple[list[FrameContact], float, ContactZone]:
     """Run Track 1 (YOLOv8n person detection + IoU tracking + contact kinematics)."""
     path = Path(video_path)
@@ -587,4 +660,5 @@ def run_contact_track(
         frame_h=frame_h,
         roi_pad_ratio=roi_pad_ratio,
         target_point_norm=target_point_norm,
+        target_track_id=target_track_id,
     )

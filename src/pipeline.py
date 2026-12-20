@@ -349,6 +349,7 @@ def run_pipeline(
     render_overlay: bool = True,
     replay_speed: float = 1.0,
     target_point_norm: Optional[tuple[float, float]] = None,
+    target_track_id: Optional[int] = None,
 ) -> tuple[CaseReport, Path, Optional[Path]]:
     """Run Track 1 -> Track 2 -> Track 3 -> Adaptive Fusion and save artifacts."""
     in_path = Path(input_video)
@@ -359,7 +360,9 @@ def run_pipeline(
 
     # Track 1: Contact & Approach Kinematics
     contact_frames, contact_ts, contact_zone = run_contact_track(
-        str(in_path), target_point_norm=target_point_norm
+        str(in_path),
+        target_point_norm=target_point_norm,
+        target_track_id=target_track_id,
     )
 
     # Track 2: Body-Language Dive Cues (Morris & Lewis, 2010)
@@ -445,6 +448,12 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Optional normalized 'x,y' hint (e.g. '0.35,0.48') to lock Track 1 onto a specific player.",
     )
     parser.add_argument(
+        "--target-track-id",
+        type=int,
+        default=None,
+        help="Optional explicit track ID to lock Track 1 target_roi onto a specific athlete.",
+    )
+    parser.add_argument(
         "--no-overlay",
         action="store_true",
         help="Skip rendering annotated overlay.mp4.",
@@ -467,6 +476,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         render_overlay=not args.no_overlay,
         replay_speed=args.replay_speed,
         target_point_norm=target_pt,
+        target_track_id=args.target_track_id,
     )
     print(format_diagnostic_table(report))
     print(f"Saved report : {report_path}")
