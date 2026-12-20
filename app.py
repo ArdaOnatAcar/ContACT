@@ -212,11 +212,14 @@ def render_dashboard() -> None:
 
     presets = get_demo_presets()
     overlay_video_path: Path | None = None
+    json_files = sorted(Path("outputs").glob("**/report.json")) if Path("outputs").exists() else []
+    default_mode_idx = 1 if json_files else 0
     with st.sidebar:
         st.header("Case Controls")
         source_mode = st.radio(
             "Data Source",
             ["Load Precomputed Demo", "Load Generated Output (outputs/)", "Upload Clip"],
+            index=default_mode_idx,
         )
         selected_report: CaseReport | None = None
 
@@ -224,10 +227,17 @@ def render_dashboard() -> None:
             preset_name = st.selectbox("Select Demo Preset", list(presets.keys()))
             selected_report = presets[preset_name]
         elif source_mode == "Load Generated Output (outputs/)":
-            json_files = sorted(Path("outputs").glob("**/report.json")) if Path("outputs").exists() else []
             if json_files:
-                chosen = st.selectbox("Available Reports", [str(p) for p in json_files])
-                chosen_path = Path(chosen)
+                label_map = {
+                    f"{p.parent.name} ({p.name})": p for p in json_files
+                }
+                # Prefer real_wide_match first if present
+                ordered_labels = sorted(
+                    label_map.keys(),
+                    key=lambda k: (0 if k.startswith("real_") else 1, k),
+                )
+                chosen_label = st.selectbox("Available Reports", ordered_labels)
+                chosen_path = label_map[chosen_label]
                 selected_report = load_case_report(chosen_path)
                 sibling_overlay = chosen_path.parent / "overlay.mp4"
                 if sibling_overlay.exists():

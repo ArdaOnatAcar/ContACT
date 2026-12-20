@@ -35,7 +35,17 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
 ---
 
-## Run the End-to-End Pipeline CLI
+## Run on Real Open-License Demo Clips (Wikimedia Commons)
+
+Fetch and trim two real CC BY-SA 4.0 clips (`assets/real_wide_match.mp4` and `assets/real_closeup_face.mp4`; sources documented in `assets/SOURCES.md`):
+
+```powershell
+.venv\Scripts\python.exe scripts/fetch_real_demo_clips.py
+.venv\Scripts\python.exe -m src.pipeline --input assets/real_wide_match.mp4 --out outputs/real_wide_match --pose-model full
+.venv\Scripts\python.exe -m src.pipeline --input assets/real_closeup_face.mp4 --out outputs/real_closeup_face --pose-model full
+```
+
+## Run the End-to-End Pipeline CLI (Synthetic Demo Clip)
 
 Generate the synthetic 3-second demo clip (optional — or pass your own football MP4):
 
