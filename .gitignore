@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+assets/models/*.task
+*.pt
+outputs/
+.env
+.DS_Store

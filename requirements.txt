@@ -1,0 +1,10 @@
+pydantic>=2.6
+numpy
+scipy
+pandas
+opencv-python
+mediapipe
+ultralytics
+plotly
+streamlit
+pytest
