@@ -263,6 +263,11 @@ def _build_closeup_genuine_pain_preset() -> CaseReport:
 
 
 DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
+    "body_impact_face_pain": {
+        "title": "Karın / Gövde Darbesi — Yüz Açık (Yüz Kapısı AÇIK — 3-Track)",
+        "ground_truth_verdict": "Gerçek Olay: Yüz Dışı Gövde/Karın Yumruğu — 2 Kişili Temas + Açık Yüz Kapısı (3-Track Doğrulaması)",
+        "ground_truth_detail": "Boks eldiveniyle karına temas (0.85 sn ölçüm dokunuşu, 2.22 sn sert darbe) sırasında Fousey'nin yüzü cepheden görünür; Yüz Optik Kapısı YEŞİL açılır (%17.4, 18 ardışık kare, 121–142 px, canlı 478-nokta Face Mesh). Not: Baş arkası eller duruşu nedeniyle Track 2 uyarı amaçlı 'head_face' bayrağı üretir (karar destek sınırı).",
+    },
     "football_impact_face_closeup": {
         "title": "Futbol Topu Yüz Darbesi — Yakın Plan Ağır Çekim (Yüz Kapısı AÇIK — 3-Track)",
         "ground_truth_verdict": "Gerçek Olay: Yüksek Hızlı Futbol Topu Çarpması — Gerçek Fiziksel Acı Tepkisi (3-Track Doğrulaması)",
