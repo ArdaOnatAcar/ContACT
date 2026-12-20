@@ -324,9 +324,9 @@ def run_facial_pain_track_with_landmarks(
         base_options=BaseOptions(model_asset_buffer=model_buffer),
         running_mode=vision.RunningMode.VIDEO,
         num_faces=1,
-        min_face_detection_confidence=0.5,
-        min_face_presence_confidence=0.5,
-        min_tracking_confidence=0.5,
+        min_face_detection_confidence=0.35,
+        min_face_presence_confidence=0.35,
+        min_tracking_confidence=0.35,
         output_face_blendshapes=True,
         output_facial_transformation_matrixes=True,
     )

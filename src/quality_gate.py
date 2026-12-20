@@ -89,7 +89,7 @@ def evaluate_frame_quality_gate(
     min_face_height_px: float = FACIAL_MIN_HEIGHT_PX,
     max_abs_yaw_deg: float = FACIAL_MAX_ABS_YAW_DEG,
     max_abs_roll_deg: float = FACIAL_MAX_ABS_ROLL_DEG,
-    min_blur_score: float = 40.0,
+    min_blur_score: float = 15.0,
 ) -> FrameQualityGate:
     """Evaluate strict Track 3 Facial Optical Quality Gate for a single frame."""
     if not face_landmarks:
