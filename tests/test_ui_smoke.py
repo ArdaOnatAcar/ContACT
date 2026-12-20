@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 import pytest
 
 import app
-from src.mock_data import get_demo_presets, load_case_report
+from src.mock_data import build_plain_language_verdict, get_demo_presets, load_case_report
 from src.schemas import CaseReport
 
 
@@ -52,3 +52,18 @@ def test_app_figures_and_weights() -> None:
         assert isinstance(tl_fig, go.Figure)
         assert isinstance(bd_fig, go.Figure)
         assert len(bd_fig.data) == 1
+
+
+def test_plain_language_verdict_builder() -> None:
+    presets = get_demo_presets()
+    wide = presets["Wide-Angle Dive (Facial Gate Closed)"]
+    closeup = presets["Close-Up ISO Genuine Pain (Full 3-Track)"]
+
+    v_wide = build_plain_language_verdict(wide, case_key="bellingham_replay")
+    assert v_wide["severity_tier"] == "high"
+    assert "Bellingham" in v_wide["ground_truth"]["title"]
+    assert "Kol 1 — Temas" in v_wide["track_bullets_tr"]
+
+    v_close = build_plain_language_verdict(closeup)
+    assert v_close["severity_tier"] == "low"
+    assert "AÇIK" in v_close["track_bullets_tr"]["Kol 3 — Yüz / Mimik Kapısı"]

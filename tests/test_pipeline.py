@@ -25,6 +25,8 @@ def test_run_pipeline_end_to_end_smoke(synthetic_video_path: Path, tmp_path: Pat
     assert reloaded.contact_timestamp_s == report.contact_timestamp_s
 
     assert overlay_path is not None and overlay_path.exists()
+    for kf_name in ("keyframe_approach.jpg", "keyframe_contact.jpg", "keyframe_fall_peak.jpg"):
+        assert (out_dir / kf_name).exists()
     cap = cv2.VideoCapture(str(overlay_path))
     try:
         assert cap.isOpened()

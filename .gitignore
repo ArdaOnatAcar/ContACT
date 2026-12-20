@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 assets/models/*.task
 assets/soccernet_samples/
+assets/local_clips/
 *.pt
 outputs/
 .env

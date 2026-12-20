@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, Optional
 
 import numpy as np
 
@@ -259,6 +260,125 @@ def _build_closeup_genuine_pain_preset() -> CaseReport:
         quality_gate_frames=gate_frames,
         facial_pain_frames=pain_frames,
     )
+
+
+DEMO_CASE_GROUND_TRUTH: dict[str, dict[str, str]] = {
+    "bellingham_replay": {
+        "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Yakın Tekrar)",
+        "ground_truth_verdict": "Gerçek Karar (LaLiga Hakem / VAR): Aldatmaya Yönelik Hareket Değerlendirmesi (Kırmızı Kart)",
+        "ground_truth_detail": "Bellingham ceza sahasında ikili mücadele sonrası yerde kalıyor; VAR incelemesi sonrası kırmızı kart pozisyonu.",
+    },
+    "bellingham_wide": {
+        "title": "Real Madrid 1–2 Alavés (85') — Bellingham Pozisyonu (Geniş Açı)",
+        "ground_truth_verdict": "Gerçek Karar (LaLiga Hakem / VAR): Aldatmaya Yönelik Hareket Değerlendirmesi (Kırmızı Kart)",
+        "ground_truth_detail": "Aynı pozisyonun ana yayın (geniş açı) görüntüsü — yüzler uzak olduğu için Optik Kalite Kapısı kapalıdır.",
+    },
+    "soccernet_a3_closeup": {
+        "title": "Crystal Palace 1–2 Arsenal — Yüksek Ayak (SoccerNet, Şiddet 5/5)",
+        "ground_truth_verdict": "Gerçek Etiket (SoccerNet): FAUL — Temas Var (Alt Vücut, Ağır Şiddet 5.0)",
+        "ground_truth_detail": "Gerçek maç içi faulün 1.8x ağır çekim yakın tekrar açısı.",
+    },
+    "soccernet_a0_closeup": {
+        "title": "Bayern Munich 1–0 Benfica — Ayakta Müdahale (SoccerNet, Şiddet 3/5)",
+        "ground_truth_verdict": "Gerçek Etiket (SoccerNet): FAUL — Temas Var (Alt Vücut, Şiddet 3.0)",
+        "ground_truth_detail": "Gerçek Şampiyonlar Ligi faulünün 4.2x ağır çekim yakın tekrar açısı.",
+    },
+    "real_closeup_face": {
+        "title": "Yakın Plan Yüz Demosu (Wikimedia CC BY-SA 4.0)",
+        "ground_truth_verdict": "Gerçek Kaynak: Futbol dışı yakın plan yüz videosu (Yüz Kapısı Testi)",
+        "ground_truth_detail": "Track 3 Optik Kalite Kapısı'nın 339 px net yüzde nasıl YEŞİL açıldığını ve Delta-PSPI ürettiğini gösterir.",
+    },
+    "real_wide_match": {
+        "title": "FIFA U-17 Dünya Kupası — Geniş Açı Maç (Wikimedia CC BY-SA 4.0)",
+        "ground_truth_verdict": "Gerçek Kaynak: Genel maç akışı (Geniş Açı Testi)",
+        "ground_truth_detail": "Geniş açı maç yayınında Track 1/2'nin çalıştığını ve Track 3'ün güvenle kapandığını gösterir.",
+    },
+}
+
+
+def build_plain_language_verdict(
+    report: CaseReport,
+    case_key: Optional[str] = None,
+) -> dict[str, Any]:
+    """Build a plain-Turkish decision-support summary comparing ground truth vs AI cues."""
+    fused = report.fused_simulation_risk_score
+    s = report.track2_body_dive
+    zone_tr = {
+        "lower_body": "alt vücut / bacak",
+        "torso": "gövde",
+        "head_face": "baş / yüz",
+        "none": "belirsiz / temas yok",
+    }
+
+    if fused >= 0.62:
+        severity_tier = "high"
+        headline_tr = "YÜKSEK SİMÜLASYON / DALIŞ ŞÜPHESİ (İnceleme Önerisi)"
+        one_line_summary_tr = (
+            f"Birleşik inceleme skoru yüksek ({fused:.2f}/1.00): "
+            "temas ve düşüş / vücut dili göstergeleri arasında belirgin uyumsuzluk var."
+        )
+    elif fused >= 0.38:
+        severity_tier = "medium"
+        headline_tr = "BELİRSİZ / ŞÜPHELİ KİNEMATİK SİNYAL (VAR Kontrolü Önerilir)"
+        one_line_summary_tr = (
+            f"Birleşik inceleme skoru orta seviyede ({fused:.2f}/1.00): "
+            "temas tespit edildi ancak vücut dili/zamanlama sinyalleri hakem incelemesi gerektiriyor."
+        )
+    else:
+        severity_tier = "low"
+        headline_tr = "TEMASLA TUTARLI DOĞAL DÜŞÜŞ (Düşük Simülasyon Şüphesi)"
+        one_line_summary_tr = (
+            f"Birleşik inceleme skoru düşük ({fused:.2f}/1.00): "
+            "tespit edilen temas ve tepki paterni birbiriyle genel olarak uyumlu."
+        )
+
+    c_zone = zone_tr.get(report.contact_zone, report.contact_zone)
+    lat_str = (
+        f"{s.contact_to_fall_latency_s:+.2f} sn"
+        if s.contact_to_fall_latency_s is not None
+        else "ölçülemedi"
+    )
+    track1_text = (
+        f"**Temas Skoru: {report.track1_contact_score:.2f}** — "
+        f"`{report.contact_timestamp_s:.2f} sn` anında **{c_zone}** bölgesinde temas zirvesi tespit edildi."
+    )
+    track2_text = (
+        f"**Vücut Dili Skoru: {s.overall_body_dive_score:.2f}** (Poz Kapsama: %{s.pose_coverage_ratio * 100:.0f}) — "
+        f"Archer's Bow zirvesi `{s.peak_archers_bow_score:.2f}`, "
+        f"temas–düşüş gecikmesi `{lat_str}`."
+    )
+    if report.operating_regime == "wide_angle_biomech_only" or report.track3_facial_score is None:
+        max_px = max((g.face_height_px for g in report.quality_gate_frames), default=0.0)
+        track3_text = (
+            f"**KAPALI (Ağırlık: %0)** — Yüz yüksekliği en fazla `{max_px:.0f} px` "
+            "(minimum `100 px` gerekli). Yanlış mimik yorumu üretmemek için yüz kolu kapatıldı."
+        )
+    else:
+        track3_text = (
+            f"**AÇIK (Skor: {report.track3_facial_score:.2f}, Ağırlık: %25)** — "
+            f"Karelerin `%{report.gate_open_ratio * 100:.0f}`'inde net yüz okundu; "
+            "efor düzeltmeli Delta-PSPI ve ağız açılma düzenliliği hesaba katıldı."
+        )
+
+    gt = DEMO_CASE_GROUND_TRUTH.get(case_key or "")
+    if gt is None:
+        gt = {
+            "title": Path(report.clip_metadata.video_path).name,
+            "ground_truth_verdict": "Özel Yüklenen Klip (Gerçek Hakem Kararı Girilmedi)",
+            "ground_truth_detail": "Bu klip için manuel etiket yok; yalnızca 3-kollu AI inceleme özeti gösteriliyor.",
+        }
+
+    return {
+        "severity_tier": severity_tier,
+        "headline_tr": headline_tr,
+        "one_line_summary_tr": one_line_summary_tr,
+        "track_bullets_tr": {
+            "Kol 1 — Temas": track1_text,
+            "Kol 2 — Vücut Dili (Morris & Lewis)": track2_text,
+            "Kol 3 — Yüz / Mimik Kapısı": track3_text,
+        },
+        "ground_truth": gt,
+    }
 
 
 def get_demo_presets() -> dict[str, CaseReport]:

@@ -80,6 +80,38 @@ def test_analyze_tracked_detections_synthetic_collision() -> None:
     assert peak_roi.padded_bbox_xyxy[2] >= peak_roi.bbox_xyxy[2]
 
 
+def test_fall_aware_pair_and_target_point_selection() -> None:
+    tracked_per_frame = []
+    for idx in range(25):
+        # Two standing bystanders overlapping tightly on the right (tracks 10 & 11)
+        bystander_a = (10, (500.0, 100.0, 540.0, 220.0), 0.95)
+        bystander_b = (11, (510.0, 100.0, 550.0, 220.0), 0.95)
+        # Falling target player (track 20) + defender (track 21) on the left
+        if idx < 12:
+            fall_box = (120.0 + idx * 3.0, 100.0, 160.0 + idx * 3.0, 220.0)
+        else:
+            # Horizontal flatten on turf
+            fall_box = (156.0, 185.0, 275.0, 230.0)
+        def_box = (210.0 - min(idx, 12) * 3.0, 100.0, 250.0 - min(idx, 12) * 3.0, 220.0)
+        tracked_per_frame.append([bystander_a, bystander_b, (20, fall_box, 0.90), (21, def_box, 0.90)])
+
+    # Without hint, fall-aware selection picks track 20 (falling player) over standing bystanders
+    frames, _, _ = analyze_tracked_detections(tracked_per_frame, fps=30.0, frame_w=640, frame_h=360)
+    assert frames[0].target_roi is not None
+    assert frames[0].target_roi.track_id == 20
+
+    # With explicit target_point_norm pointing at track 10, it locks onto track 10
+    hinted, _, _ = analyze_tracked_detections(
+        tracked_per_frame,
+        fps=30.0,
+        frame_w=640,
+        frame_h=360,
+        target_point_norm=(520.0 / 640.0, 160.0 / 360.0),
+    )
+    assert hinted[0].target_roi is not None
+    assert hinted[0].target_roi.track_id == 10
+
+
 def test_run_contact_track_smoke_with_yolo(synthetic_video_path: Path) -> None:
     frames, contact_ts, zone = run_contact_track(str(synthetic_video_path))
     assert len(frames) == 30

@@ -14,7 +14,12 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from src.fusion import compute_adaptive_weights
-from src.mock_data import get_demo_presets, load_case_report
+from src.mock_data import (
+    DEMO_CASE_GROUND_TRUTH,
+    build_plain_language_verdict,
+    get_demo_presets,
+    load_case_report,
+)
 from src.pipeline import run_pipeline
 from src.schemas import CaseReport
 
@@ -192,128 +197,226 @@ def build_body_dive_breakdown_figure(report: CaseReport) -> go.Figure:
 
 
 def render_dashboard() -> None:
-    """Render the full Streamlit decision-support dashboard."""
+    """Render the visual, plain-language Streamlit decision-support dashboard."""
     import streamlit as st
 
     st.set_page_config(
-        page_title="ContACT — 3-Track Decision Support Demo",
+        page_title="ContACT — 3-Track Football Decision Support Demo",
         layout="wide",
     )
 
-    st.title("ContACT: 3-Track Multimodal Contact, Body-Language & Pain Dynamics")
-    st.info(
-        "**Decision-Support Compliance Banner**  |  "
-        "**IFAB Law 12:** Pain ≠ Foul  •  "
-        "**Morris & Lewis (2010):** Body-language cues are **review prompts / kinematic anomaly indicators**, "
-        "NOT proof of deceptive intent  •  "
-        "**EU AI Act Recital 18:** Physical kinematic & pain dynamics only — "
-        "no emotion recognition, no lie detection, no face recognition, and no cropped face image storage."
+    st.title("ContACT: Gerçek Maç Pozisyonu vs. AI Karar Destek Analizi")
+    st.caption(
+        "**IFAB Law 12:** Acı ≠ Faul  •  "
+        "**Morris & Lewis (2010):** Vücut dili göstergeleri yalnızca inceleme uyarısıdır (niyet kanıtı değildir)  •  "
+        "**EU AI Act Recital 18:** Yalnızca fiziksel kinematik ve acı dinamikleri; duygu okuma, yalan tespiti veya yüz tanıma yoktur."
     )
 
     presets = get_demo_presets()
     overlay_video_path: Path | None = None
+    report_dir: Path | None = None
+    case_key: str | None = None
+
     json_files = sorted(Path("outputs").glob("**/report.json")) if Path("outputs").exists() else []
     default_mode_idx = 1 if json_files else 0
+    priority_order = [
+        "bellingham_replay",
+        "bellingham_wide",
+        "soccernet_a3_closeup",
+        "soccernet_a0_closeup",
+        "real_closeup_face",
+        "real_wide_match",
+        "demo_case",
+    ]
+
     with st.sidebar:
-        st.header("Case Controls")
+        st.header("Pozisyon Seçimi")
         source_mode = st.radio(
-            "Data Source",
-            ["Load Precomputed Demo", "Load Generated Output (outputs/)", "Upload Clip"],
+            "Veri Kaynağı",
+            ["Hazır Demo Senaryosu", "Gerçek Analiz Çıktısı (outputs/)", "Kendi Klibini Yükle"],
             index=default_mode_idx,
         )
         selected_report: CaseReport | None = None
 
-        if source_mode == "Load Precomputed Demo":
-            preset_name = st.selectbox("Select Demo Preset", list(presets.keys()))
+        if source_mode == "Hazır Demo Senaryosu":
+            preset_name = st.selectbox("Senaryo Seç", list(presets.keys()))
             selected_report = presets[preset_name]
-        elif source_mode == "Load Generated Output (outputs/)":
+            case_key = preset_name
+        elif source_mode == "Gerçek Analiz Çıktısı (outputs/)":
             if json_files:
-                label_map = {
-                    f"{p.parent.name} ({p.name})": p for p in json_files
-                }
-                # Prefer real_wide_match first if present
+                label_map: dict[str, tuple[str, Path]] = {}
+                for p in json_files:
+                    folder = p.parent.name
+                    gt = DEMO_CASE_GROUND_TRUTH.get(folder)
+                    label = gt["title"] if gt else folder
+                    label_map[label] = (folder, p)
+
                 ordered_labels = sorted(
                     label_map.keys(),
-                    key=lambda k: (0 if k.startswith("real_") else 1, k),
+                    key=lambda lbl: (
+                        priority_order.index(label_map[lbl][0])
+                        if label_map[lbl][0] in priority_order
+                        else 99,
+                        lbl,
+                    ),
                 )
-                chosen_label = st.selectbox("Available Reports", ordered_labels)
-                chosen_path = label_map[chosen_label]
+                chosen_label = st.selectbox("Kayıtlı Maç Pozisyonları", ordered_labels)
+                case_key, chosen_path = label_map[chosen_label]
                 selected_report = load_case_report(chosen_path)
-                sibling_overlay = chosen_path.parent / "overlay.mp4"
+                report_dir = chosen_path.parent
+                sibling_overlay = report_dir / "overlay.mp4"
                 if sibling_overlay.exists():
                     overlay_video_path = sibling_overlay
             else:
-                st.warning("No generated reports found in `outputs/`. Showing default preset.")
+                st.warning("`outputs/` altında henüz analiz çıktısı yok. Varsayılan demo gösteriliyor.")
                 selected_report = next(iter(presets.values()))
         else:
-            pose_choice = st.selectbox("Pose Model", ["lite", "full"], index=0)
-            uploaded = st.file_uploader("Upload Football Clip (MP4/MOV/AVI)", type=["mp4", "mov", "avi"])
-            if uploaded is not None and st.button("Run 3-Track Analysis", type="primary"):
+            pose_choice = st.selectbox("Poz Modeli", ["full", "lite"], index=0)
+            replay_speed = st.slider("Ağır Çekim Hızı (1.0 = normal)", 1.0, 5.0, 1.0, 0.2)
+            uploaded = st.file_uploader("Futbol Klibi Yükle (MP4/MOV/AVI)", type=["mp4", "mov", "avi"])
+            if uploaded is not None and st.button("3-Kollu Analizi Başlat", type="primary"):
                 safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", Path(uploaded.name).stem).strip("_") or "clip"
                 out_dir = Path("outputs") / f"uploaded_{safe_stem}"
                 out_dir.mkdir(parents=True, exist_ok=True)
                 input_path = out_dir / f"input{Path(uploaded.name).suffix or '.mp4'}"
                 input_path.write_bytes(uploaded.getvalue())
                 try:
-                    with st.spinner("Running 3-Track Contact, Body-Dive & Facial Quality Gate pipeline..."):
+                    with st.spinner("3-kollu analiz (Temas + Vücut Dili + Yüz Kapısı) çalışıyor..."):
                         rep, _rep_path, ov_path = run_pipeline(
                             input_video=input_path,
                             output_dir=out_dir,
                             pose_model=pose_choice,  # type: ignore[arg-type]
+                            replay_speed=replay_speed,
                             render_overlay=True,
                         )
                     st.session_state["uploaded_report_json"] = rep.model_dump_json()
                     st.session_state["uploaded_overlay_path"] = str(ov_path) if ov_path else None
-                    st.success(f"Analysis complete! Saved to `{out_dir}`.")
+                    st.session_state["uploaded_report_dir"] = str(out_dir)
+                    st.success(f"Analiz tamamlandı! Kaydedildi: `{out_dir}`")
                 except Exception as exc:
-                    st.error(f"Pipeline error: {exc}. Falling back to precomputed demo preset.")
+                    st.error(f"Pipeline hatası: {exc}. Varsayılan demo gösteriliyor.")
 
             cached_json = st.session_state.get("uploaded_report_json")
             if cached_json:
                 selected_report = CaseReport.model_validate_json(cached_json)
                 cached_ov = st.session_state.get("uploaded_overlay_path")
+                cached_dir = st.session_state.get("uploaded_report_dir")
                 if cached_ov and Path(cached_ov).exists():
                     overlay_video_path = Path(cached_ov)
+                if cached_dir and Path(cached_dir).exists():
+                    report_dir = Path(cached_dir)
             else:
-                st.info("Upload a clip and click **Run 3-Track Analysis**, or previewing default preset below.")
+                st.info("Bir klip yükleyip **3-Kollu Analizi Başlat** butonuna tıklayın.")
                 selected_report = next(iter(presets.values()))
 
     assert selected_report is not None
     report = selected_report
+    verdict = build_plain_language_verdict(report, case_key=case_key)
+    weights = get_active_weights(report)
 
-    left_col, right_col = st.columns([1.0, 1.35], gap="large")
+    # === HERO SECTION: Plain-Language AI Verdict vs Ground Truth ===
+    banner_text = (
+        f"### AI İnceleme Değerlendirmesi: {verdict['headline_tr']}\n"
+        f"{verdict['one_line_summary_tr']}"
+    )
+    if verdict["severity_tier"] == "high":
+        st.error(banner_text)
+    elif verdict["severity_tier"] == "medium":
+        st.warning(banner_text)
+    else:
+        st.success(banner_text)
 
-    with left_col:
-        st.subheader("Clip & Operating Regime")
+    cmp_left, cmp_right = st.columns(2, gap="medium")
+    with cmp_left:
+        with st.container(border=True):
+            st.markdown("#### Gerçekte Ne Oldu? (Hakem / Kaynak)")
+            st.markdown(f"**{verdict['ground_truth']['ground_truth_verdict']}**")
+            st.caption(verdict["ground_truth"]["ground_truth_detail"])
+    with cmp_right:
+        with st.container(border=True):
+            st.markdown("#### Bizim AI Ne Tespit Etti? (Özet)")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Genel Skor", f"{report.fused_simulation_risk_score:.2f}")
+            m2.metric("Temas (T1)", f"{report.track1_contact_score:.2f}")
+            m3.metric("Vücut Dili (T2)", f"{report.track2_body_dive.overall_body_dive_score:.2f}")
+            t3_label = f"{report.track3_facial_score:.2f}" if report.track3_facial_score is not None else "KAPALI"
+            m4.metric("Yüz (T3)", t3_label)
+
+    # === VISUAL MEDIA SECTION: Video + 3 Annotated Keyframes ===
+    st.markdown("### Video & Kilit Kare İncelemesi")
+    vid_col, status_col = st.columns([1.45, 0.85], gap="large")
+    with vid_col:
         display_video = overlay_video_path if overlay_video_path is not None else Path(report.clip_metadata.video_path)
         if display_video.exists():
             st.video(str(display_video))
             if overlay_video_path is not None:
-                st.caption(f"Showing annotated overlay: `{overlay_video_path}`")
+                st.caption(f"İşlenmiş overlay video: `{overlay_video_path}`")
         else:
-            st.caption(f"Demo preview (video asset not present at `{report.clip_metadata.video_path}`).")
+            st.caption(f"Video dosyası bulunamadı (`{report.clip_metadata.video_path}`).")
 
+    with status_col:
+        st.markdown("#### Çalışma Modu & Kalite Kapıları")
         if report.operating_regime == "wide_angle_biomech_only":
-            st.warning("**ACTIVE REGIME:** WIDE-ANGLE — CONTACT + BODY DIVE (Track 3 Weight = 0.0)")
+            st.warning("**2-KOLLU MOD (GENİŞ AÇI)**\nTemas + Vücut Dili aktif; Yüz kolu güvenlik gereği kapalı (`%0` ağırlık).")
         else:
-            st.success("**ACTIVE REGIME:** CLOSE-UP — FULL 3-TRACK MULTIMODAL")
+            st.success("**3-KOLLU MOD (YAKIN PLAN)**\nTemas + Vücut Dili + Yüz Acı Dinamikleri birlikte aktif.")
 
         gate_pct = report.gate_open_ratio * 100.0
         if report.gate_open_ratio >= 0.15 and report.track3_facial_score is not None:
-            st.success(f"**FACIAL OPTICAL QUALITY GATE:** GREEN / OPEN ({gate_pct:.0f}% frames pass)")
+            st.success(f"**Yüz Optik Kapısı: AÇIK (YEŞİL)** — %{gate_pct:.0f} kare geçerli")
         else:
-            st.error(f"**FACIAL OPTICAL QUALITY GATE:** RED / CLOSED ({gate_pct:.0f}% frames pass)")
+            max_px = max((g.face_height_px for g in report.quality_gate_frames), default=0.0)
+            st.error(f"**Yüz Optik Kapısı: KAPALI (KIRMIZI)** — maks. yüz `{max_px:.0f} px` (min `100 px`)")
 
-        st.markdown("#### RefCam Optical Feasibility Reference")
-        st.table(
-            {
-                "Camera Distance": ["12 m (Wide Broadcast)", "5 m (Mid Touchline)", "1.5 m (RefCam Close)", "ISO Replay Close-Up"],
-                "Est. Face Height": ["~22 px", "~48 px", "~82 px (Warn)", ">= 120 px"],
-                "Gate Status": ["FAIL (Closed)", "POOR (Closed)", "MARGINAL (Closed)", "VIABLE (Open)"],
-            }
+        st.markdown("**Aktif Ağırlıklar:**")
+        st.markdown(
+            f"- Temas (Track 1): **`%{weights['Track 1: Contact Kinematics'] * 100:.0f}`**\n"
+            f"- Vücut Dili (Track 2): **`%{weights['Track 2: Body-Language Dive Cues'] * 100:.0f}`**\n"
+            f"- Yüz / Mimik (Track 3): **`%{weights['Track 3: Facial Pain Dynamics'] * 100:.0f}`**"
         )
 
-        st.markdown("#### Clip Metadata")
+    # 3-Column Visual Keyframe Strip
+    if report_dir is not None:
+        kf_specs = [
+            ("1. Yaklaşma Anı", report_dir / "keyframe_approach.jpg"),
+            ("2. Temas Anı", report_dir / "keyframe_contact.jpg"),
+            ("3. Düşüş / Zirve İpucu Anı", report_dir / "keyframe_fall_peak.jpg"),
+        ]
+        existing_kfs = [(cap, p) for cap, p in kf_specs if p.exists()]
+        if existing_kfs:
+            st.markdown("#### Kilit Anlar (Otomatik İşaretlenmiş Kareler)")
+            kf_cols = st.columns(len(existing_kfs))
+            for col, (cap_text, img_path) in zip(kf_cols, existing_kfs):
+                col.image(str(img_path), caption=cap_text, use_container_width=True)
+
+    # === DETAILED TABS ===
+    tab_summary, tab_charts, tab_tech = st.tabs(
+        ["Temas & Vücut Dili Özeti", "Zaman Çizelgesi & Grafikler", "RefCam & Teknik Veri"]
+    )
+
+    with tab_summary:
+        for title, body in verdict["track_bullets_tr"].items():
+            with st.container(border=True):
+                st.markdown(f"**{title}**")
+                st.markdown(body)
+        st.markdown("#### Tetiklenen İnceleme Bayrakları")
+        for flag in report.explanation_flags:
+            st.markdown(f"- {flag}")
+
+    with tab_charts:
+        st.plotly_chart(build_timeline_figure(report), use_container_width=True)
+        st.plotly_chart(build_body_dive_breakdown_figure(report), use_container_width=True)
+
+    with tab_tech:
+        st.markdown("#### RefCam Optik Fizibilite Referansı")
+        st.table(
+            {
+                "Kamera Mesafesi": ["12 m (Geniş Yayın)", "5 m (Taç Çizgisi)", "1.5 m (RefCam Yakın)", "ISO Yakın Tekrar"],
+                "Tahmini Yüz Boyutu": ["~22 px", "~48 px", "~82 px (Uyarı)", ">= 120 px"],
+                "Kapı Durumu": ["FAIL (Kapalı)", "POOR (Kapalı)", "MARGINAL (Kapalı)", "VIABLE (Açık)"],
+            }
+        )
+        st.markdown("#### Klip Teknik Bilgisi")
         st.json(
             {
                 "fps": report.clip_metadata.fps,
@@ -322,26 +425,9 @@ def render_dashboard() -> None:
                 "contact_timestamp_s": report.contact_timestamp_s,
                 "contact_zone": report.contact_zone,
                 "pose_coverage_ratio": report.track2_body_dive.pose_coverage_ratio,
+                "congruence_label": report.congruence_label,
             }
         )
-
-    with right_col:
-        st.plotly_chart(build_timeline_figure(report), use_container_width=True)
-        st.plotly_chart(build_body_dive_breakdown_figure(report), use_container_width=True)
-
-        st.subheader("Interpretable Congruence Decision Card")
-        weights = get_active_weights(report)
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Fused Review Score", f"{report.fused_simulation_risk_score:.2f}")
-        m2.metric("Track 1 (Contact)", f"{report.track1_contact_score:.2f}", f"w={weights['Track 1: Contact Kinematics']:.2f}")
-        m3.metric("Track 2 (Body Dive)", f"{report.track2_body_dive.overall_body_dive_score:.2f}", f"w={weights['Track 2: Body-Language Dive Cues']:.2f}")
-        t3_val = f"{report.track3_facial_score:.2f}" if report.track3_facial_score is not None else "GATED"
-        m4.metric("Track 3 (Facial)", t3_val, f"w={weights['Track 3: Facial Pain Dynamics']:.2f}")
-
-        st.markdown(f"**Congruence Assessment:** {report.congruence_label}")
-        st.markdown("**Explanation Flags (Review Prompts):**")
-        for flag in report.explanation_flags:
-            st.markdown(f"- {flag}")
 
 
 if __name__ == "__main__":

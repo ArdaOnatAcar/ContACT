@@ -189,17 +189,78 @@ def _pair_distance_norm(box_a: BoxXYXY, box_b: BoxXYXY) -> float:
     return float(np.hypot(ax - bx, ay - by) / mean_h)
 
 
+def _track_collapse_score(
+    tracked_per_frame: list[list[TrackedDetection]],
+    tid: int,
+) -> float:
+    """Estimate how strongly a track collapses/falls (drop, shrink, horizontal aspect shift)."""
+    cys: list[float] = []
+    hs: list[float] = []
+    ars: list[float] = []
+    for dets in tracked_per_frame:
+        for dtid, box, _ in dets:
+            if dtid == tid:
+                _, cy = _box_center(box)
+                w = max(1.0, box[2] - box[0])
+                h = _box_height(box)
+                cys.append(cy)
+                hs.append(h)
+                ars.append(w / h)
+                break
+    if len(cys) < 3:
+        return 0.0
+    base_h = max(1.0, float(np.median(hs[: max(1, len(hs) // 3)])))
+    cy_drop = max(0.0, float(np.max(cys) - np.min(cys[: max(1, len(cys) // 2)]))) / base_h
+    h_shrink = max(0.0, float(base_h - np.min(hs[len(hs) // 3 :]))) / base_h
+    ar_flat = max(0.0, float(np.max(ars) - np.min(ars)))
+    return float(np.clip(0.35 * cy_drop + 0.35 * h_shrink + 0.30 * min(1.5, ar_flat), 0.0, 1.5))
+
+
+def _resolve_preferred_track_id(
+    tracked_per_frame: list[list[TrackedDetection]],
+    target_point_norm: tuple[float, float],
+    frame_w: int,
+    frame_h: int,
+) -> Optional[int]:
+    """Find the track whose earliest appearance is closest to the normalized (x, y) point."""
+    tx = float(np.clip(target_point_norm[0], 0.0, 1.0)) * max(1.0, float(frame_w))
+    ty = float(np.clip(target_point_norm[1], 0.0, 1.0)) * max(1.0, float(frame_h))
+    first_seen: dict[int, tuple[int, float]] = {}
+    for fidx, dets in enumerate(tracked_per_frame):
+        for tid, box, _ in dets:
+            if tid not in first_seen:
+                cx, cy = _box_center(box)
+                dist = float(np.hypot(cx - tx, cy - ty))
+                first_seen[tid] = (fidx, dist)
+    if not first_seen:
+        return None
+    # Prefer tracks appearing early near the hinted point
+    return min(first_seen.keys(), key=lambda tid: first_seen[tid][1] + first_seen[tid][0] * 1.5)
+
+
 def _select_primary_pair(
     tracked_per_frame: list[list[TrackedDetection]],
-) -> Optional[tuple[int, int]]:
-    """Select the pair of track IDs with the strongest proximity/overlap interaction."""
+    frame_w: int = 1,
+    frame_h: int = 1,
+    target_point_norm: Optional[tuple[float, float]] = None,
+) -> tuple[Optional[tuple[int, int]], Optional[int]]:
+    """Select the primary interacting pair and optional preferred target track ID."""
+    preferred_tid: Optional[int] = None
+    if target_point_norm is not None:
+        preferred_tid = _resolve_preferred_track_id(
+            tracked_per_frame, target_point_norm, frame_w, frame_h
+        )
+
     pair_scores: dict[tuple[int, int], float] = {}
+    track_ids: set[int] = set()
     for dets in tracked_per_frame:
         n = len(dets)
         for i in range(n):
             tid_a, box_a, _ = dets[i]
+            track_ids.add(tid_a)
             for j in range(i + 1, n):
                 tid_b, box_b, _ = dets[j]
+                track_ids.add(tid_b)
                 pair = (min(tid_a, tid_b), max(tid_a, tid_b))
                 iou = compute_iou(box_a, box_b)
                 dist = _pair_distance_norm(box_a, box_b)
@@ -207,30 +268,48 @@ def _select_primary_pair(
                 if score > pair_scores.get(pair, -1.0):
                     pair_scores[pair] = score
     if not pair_scores:
-        return None
-    return max(pair_scores, key=lambda p: pair_scores[p])
+        return None, preferred_tid
+
+    if preferred_tid is not None:
+        hint_pairs = {p: s for p, s in pair_scores.items() if preferred_tid in p}
+        if hint_pairs:
+            return max(hint_pairs, key=lambda p: hint_pairs[p]), preferred_tid
+
+    # Fall-aware weighting: favor pairs where at least one player collapses/flattens
+    collapse_map = {tid: _track_collapse_score(tracked_per_frame, tid) for tid in track_ids}
+    weighted_scores = {
+        p: s * (1.0 + 1.5 * max(collapse_map.get(p[0], 0.0), collapse_map.get(p[1], 0.0)))
+        for p, s in pair_scores.items()
+    }
+    return max(weighted_scores, key=lambda p: weighted_scores[p]), preferred_tid
 
 
 def _select_target_track(
     tracked_per_frame: list[list[TrackedDetection]],
     pair: tuple[int, int],
     contact_frame: int,
+    preferred_tid: Optional[int] = None,
 ) -> int:
-    """Pick the impacted/falling player from pair (larger downward shift or collapse post-contact)."""
+    """Pick the impacted/falling player from pair (preferred_tid or strongest fall/flatten)."""
     id_a, id_b = pair
+    if preferred_tid in pair:
+        return int(preferred_tid)
 
     def _fall_indicator(tid: int) -> tuple[float, int]:
         pre_cy: list[float] = []
         post_cy: list[float] = []
         pre_h: list[float] = []
         post_h: list[float] = []
+        ars: list[float] = []
         count = 0
         for fidx, dets in enumerate(tracked_per_frame):
             for dtid, box, _ in dets:
                 if dtid == tid:
                     count += 1
                     _, cy = _box_center(box)
+                    w = max(1.0, box[2] - box[0])
                     h = _box_height(box)
+                    ars.append(w / h)
                     if fidx <= contact_frame:
                         pre_cy.append(cy)
                         pre_h.append(h)
@@ -238,11 +317,13 @@ def _select_target_track(
                         post_cy.append(cy)
                         post_h.append(h)
                     break
+        ar_shift = float(np.max(ars) - np.min(ars)) if len(ars) >= 2 else 0.0
         if pre_cy and post_cy:
-            cy_drop = float(np.max(post_cy) - np.mean(pre_cy[-min(5, len(pre_cy)):]))
-            h_drop = float(np.mean(pre_h[-min(5, len(pre_h)):]) - np.min(post_h))
-            return (cy_drop + 0.5 * max(0.0, h_drop), count)
-        return (0.0, count)
+            base_h = max(1.0, float(np.mean(pre_h[-min(5, len(pre_h)) :])))
+            cy_drop = float(np.max(post_cy) - np.mean(pre_cy[-min(5, len(pre_cy)) :])) / base_h
+            h_drop = float(base_h - np.min(post_h)) / base_h
+            return (cy_drop + 0.6 * max(0.0, h_drop) + 0.8 * ar_shift, count)
+        return (0.8 * ar_shift, count)
 
     return id_a if _fall_indicator(id_a) >= _fall_indicator(id_b) else id_b
 
@@ -253,6 +334,7 @@ def analyze_tracked_detections(
     frame_w: int,
     frame_h: int,
     roi_pad_ratio: float = 0.35,
+    target_point_norm: Optional[tuple[float, float]] = None,
 ) -> tuple[list[FrameContact], float, ContactZone]:
     """Compute Track 1 FrameContact sequence, peak contact_timestamp_s, and contact_zone."""
     n_frames = len(tracked_per_frame)
@@ -260,7 +342,9 @@ def analyze_tracked_detections(
         return [], 0.0, "none"
 
     safe_fps = float(fps) if fps > 0.0 else 30.0
-    pair = _select_primary_pair(tracked_per_frame)
+    pair, preferred_tid = _select_primary_pair(
+        tracked_per_frame, frame_w=frame_w, frame_h=frame_h, target_point_norm=target_point_norm
+    )
 
     if pair is None:
         # Fallback: single or zero detected players -> still emit ROI if any player present
@@ -329,7 +413,9 @@ def analyze_tracked_detections(
     peak_idx = int(np.argmax(smoothed_contact))
     contact_timestamp_s = round(peak_idx / safe_fps, 6)
 
-    target_id = _select_target_track(tracked_per_frame, pair, peak_idx)
+    target_id = _select_target_track(
+        tracked_per_frame, pair, peak_idx, preferred_tid=preferred_tid
+    )
     other_id = id_b if target_id == id_a else id_a
 
     # Build per-frame zones and padded target ROIs
@@ -435,6 +521,7 @@ def run_contact_track(
     model_name: str = "assets/models/yolov8n.pt",
     roi_pad_ratio: float = 0.35,
     detector: Optional[DetectorFn] = None,
+    target_point_norm: Optional[tuple[float, float]] = None,
 ) -> tuple[list[FrameContact], float, ContactZone]:
     """Run Track 1 (YOLOv8n person detection + IoU tracking + contact kinematics)."""
     path = Path(video_path)
@@ -476,4 +563,5 @@ def run_contact_track(
         frame_w=frame_w,
         frame_h=frame_h,
         roi_pad_ratio=roi_pad_ratio,
+        target_point_norm=target_point_norm,
     )

@@ -154,6 +154,30 @@ def _render_overlay_video(
         cap.release()
         raise RuntimeError(f"Failed to open VideoWriter for {tmp_mp4}")
 
+    # Compute 3 annotated full-frame keyframe indices (never cropped faces)
+    fps_safe = max(1.0, fps)
+    total_est = max(1, len(report.contact_frames) or report.clip_metadata.frame_count)
+    contact_idx = max(0, min(total_est - 1, int(round(report.contact_timestamp_s * fps_safe))))
+    approach_idx = max(0, min(total_est - 1, contact_idx - int(round(0.40 * fps_safe))))
+    post_candidates = [
+        bd for bd in report.body_dive_frames if bd.frame_idx >= contact_idx
+    ]
+    if post_candidates:
+        fall_idx = max(post_candidates, key=lambda b: b.frame_dive_cue_score).frame_idx
+    elif report.track2_body_dive.fall_onset_timestamp_s is not None:
+        fall_idx = int(round(report.track2_body_dive.fall_onset_timestamp_s * fps_safe))
+    else:
+        fall_idx = contact_idx + int(round(0.60 * fps_safe))
+    fall_idx = max(0, min(total_est - 1, fall_idx))
+
+    keyframe_targets = {
+        approach_idx: output_mp4.parent / "keyframe_approach.jpg",
+        contact_idx: output_mp4.parent / "keyframe_contact.jpg",
+        fall_idx: output_mp4.parent / "keyframe_fall_peak.jpg",
+    }
+    saved_keyframes: set[Path] = set()
+    last_annotated: Optional[np.ndarray] = None
+
     try:
         frame_idx = 0
         while True:
@@ -219,8 +243,23 @@ def _render_overlay_video(
                         cv2.circle(frame, (int(fx * fw), int(fy * fh)), 1, (90, 235, 110), -1)
 
             _draw_hud(frame, report, frame_idx)
+            last_annotated = frame
+            if frame_idx in keyframe_targets:
+                target_file = keyframe_targets[frame_idx]
+                cv2.imwrite(str(target_file), frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                saved_keyframes.add(target_file)
             writer.write(frame)
             frame_idx += 1
+
+        # Guarantee all 3 keyframe files exist even if indices collided
+        if last_annotated is not None:
+            for kf_path in (
+                output_mp4.parent / "keyframe_approach.jpg",
+                output_mp4.parent / "keyframe_contact.jpg",
+                output_mp4.parent / "keyframe_fall_peak.jpg",
+            ):
+                if not kf_path.exists():
+                    cv2.imwrite(str(kf_path), last_annotated, [cv2.IMWRITE_JPEG_QUALITY, 90])
     finally:
         cap.release()
         writer.release()
@@ -306,6 +345,7 @@ def run_pipeline(
     au_backend: AUBackendName = DEFAULT_AU_BACKEND,
     render_overlay: bool = True,
     replay_speed: float = 1.0,
+    target_point_norm: Optional[tuple[float, float]] = None,
 ) -> tuple[CaseReport, Path, Optional[Path]]:
     """Run Track 1 -> Track 2 -> Track 3 -> Adaptive Fusion and save artifacts."""
     in_path = Path(input_video)
@@ -315,7 +355,9 @@ def run_pipeline(
     clip_meta = _read_clip_metadata(in_path)
 
     # Track 1: Contact & Approach Kinematics
-    contact_frames, contact_ts, contact_zone = run_contact_track(str(in_path))
+    contact_frames, contact_ts, contact_zone = run_contact_track(
+        str(in_path), target_point_norm=target_point_norm
+    )
 
     # Track 2: Body-Language Dive Cues (Morris & Lewis, 2010)
     pose_model_path = (
@@ -394,6 +436,12 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Slow-motion replay factor (e.g. 4.0 for 4x slow-mo replay; default: 1.0).",
     )
     parser.add_argument(
+        "--target-point",
+        type=str,
+        default=None,
+        help="Optional normalized 'x,y' hint (e.g. '0.35,0.48') to lock Track 1 onto a specific player.",
+    )
+    parser.add_argument(
         "--no-overlay",
         action="store_true",
         help="Skip rendering annotated overlay.mp4.",
@@ -403,6 +451,11 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[list[str]] = None) -> int:
     args = _parse_args(argv)
+    target_pt: Optional[tuple[float, float]] = None
+    if args.target_point:
+        parts = [p.strip() for p in args.target_point.split(",")]
+        if len(parts) == 2:
+            target_pt = (float(parts[0]), float(parts[1]))
     report, report_path, overlay_path = run_pipeline(
         input_video=args.input,
         output_dir=args.out,
@@ -410,6 +463,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         au_backend=args.au_backend,
         render_overlay=not args.no_overlay,
         replay_speed=args.replay_speed,
+        target_point_norm=target_pt,
     )
     print(format_diagnostic_table(report))
     print(f"Saved report : {report_path}")
